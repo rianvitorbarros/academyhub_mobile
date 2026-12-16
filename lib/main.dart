@@ -31,6 +31,7 @@ import 'package:academyhub_mobile/providers/user_provider.dart';
 import 'package:academyhub_mobile/providers/whatsapp_provider.dart';
 import 'package:academyhub_mobile/screens/negotiation.data.dart';
 import 'package:academyhub_mobile/screens/public_registration_screen.dart';
+import 'package:academyhub_mobile/screens/public_re_enrollment_screen.dart';
 import 'package:academyhub_mobile/screens/student/student_invoices_screen.dart';
 import 'package:academyhub_mobile/services/report_card_service.dart';
 import 'package:academyhub_mobile/services/websocket.dart';
@@ -293,6 +294,12 @@ class MyApp extends StatelessWidget {
             onlyMinors: onlyMinors,
           );
         },
+      ),
+      GoRoute(
+        path: '/rematricula/:schoolId',
+        builder: (context, state) => PublicReEnrollmentScreen(
+          schoolId: state.pathParameters['schoolId']!,
+        ),
       ),
       GoRoute(
         path: '/pagar/:token',
