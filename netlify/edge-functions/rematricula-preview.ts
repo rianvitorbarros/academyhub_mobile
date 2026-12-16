@@ -57,7 +57,7 @@ export default async (request: Request, context: Context) => {
     `Garanta a vaga para ${year} em menos de 1 minuto. Toque para começar.`;
   const image = `${url.origin}/og/rematricula/${
     valid ? schoolId : "generic"
-  }.jpg?year=${year}&v=2`;
+  }.jpg?year=${year}&v=3`;
   const alt = schoolName
     ? `Rematrícula ${year} · ${schoolName}, com o mascote do AcademyHub`
     : `Rematrícula ${year} com o mascote do AcademyHub`;
@@ -75,8 +75,8 @@ export default async (request: Request, context: Context) => {
     ["property", "og:image", image],
     ["property", "og:image:secure_url", image],
     ["property", "og:image:type", "image/jpeg"],
-    ["property", "og:image:width", "1000"],
-    ["property", "og:image:height", "1000"],
+    ["property", "og:image:width", "1080"],
+    ["property", "og:image:height", "1080"],
     ["property", "og:image:alt", alt],
     ["name", "twitter:title", title],
     ["name", "twitter:description", description],
