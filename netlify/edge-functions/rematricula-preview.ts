@@ -57,7 +57,7 @@ export default async (request: Request, context: Context) => {
     `Garanta a vaga para ${year} em menos de 1 minuto. Toque para começar.`;
   const image = `${url.origin}/og/rematricula/${
     valid ? schoolId : "generic"
-  }.jpg?year=${year}`;
+  }.jpg?year=${year}&v=2`;
   const alt = schoolName
     ? `Rematrícula ${year} · ${schoolName}, com o mascote do AcademyHub`
     : `Rematrícula ${year} com o mascote do AcademyHub`;
