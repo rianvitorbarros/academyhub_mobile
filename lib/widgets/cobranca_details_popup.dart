@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:academyhub_mobile/model/invoice_model.dart';
 import 'package:academyhub_mobile/providers/auth_provider.dart';
 import 'package:academyhub_mobile/services/invoice_service.dart';
+import 'package:academyhub_mobile/widgets/fiscal/fiscal_document_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_phosphor_icons/flutter_phosphor_icons.dart';
@@ -378,6 +379,26 @@ class CobrancaDetailsPopup extends StatelessWidget {
                 Divider(height: 30.h),
                 _buildStatusMessage('Esta fatura já foi paga.',
                     Colors.green.shade700, PhosphorIcons.check_circle_fill),
+                if ((invoice.student?.id ?? '').isNotEmpty) ...[
+                  SizedBox(height: 16.h),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () => showFiscalInvoiceSheet(
+                        context,
+                        studentId: invoice.student!.id,
+                        invoiceId: invoice.id,
+                      ),
+                      icon: const Icon(PhosphorIcons.receipt),
+                      label: const Text('Nota fiscal'),
+                      style: OutlinedButton.styleFrom(
+                        padding: EdgeInsets.symmetric(vertical: 14.h),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(8.r)),
+                      ),
+                    ),
+                  ),
+                ],
               ] else if (status == 'canceled') ...[
                 Divider(height: 30.h),
                 _buildStatusMessage('Esta fatura está cancelada.', Colors.grey,
