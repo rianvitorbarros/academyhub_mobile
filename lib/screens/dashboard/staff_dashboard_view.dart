@@ -23,6 +23,7 @@ import 'package:academyhub_mobile/screens/financeiro/expense_form_dialog.dart';
 import 'package:academyhub_mobile/screens/financeiro/screen_financeiro_despesas.dart';
 import 'package:academyhub_mobile/screens/ScreenHomePage.dart';
 import 'package:academyhub_mobile/screens/ScreenParticipantes.dart';
+import 'package:academyhub_mobile/screens/fiscal/fiscal_settings_screen.dart';
 import 'package:academyhub_mobile/screens/staff_management_screen.dart';
 
 // --- IMPORTS DE SERVIÇOS E WIDGETS ---
@@ -233,6 +234,16 @@ class _StaffDashboardViewState extends State<StaffDashboardView> {
                   title: const Text("Gestão de Equipe"),
                   trailing: const Icon(PhosphorIcons.caret_right, size: 16),
                   onTap: _navigateToStaffScreen,
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(PhosphorIcons.receipt,
+                      color: Color(0xFF26307A)),
+                  title: const Text("Nota Fiscal"),
+                  subtitle: const Text("Certificado, configuração e notas"),
+                  trailing: const Icon(PhosphorIcons.caret_right, size: 16),
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const FiscalSettingsScreen())),
                 ),
               ],
             ),
