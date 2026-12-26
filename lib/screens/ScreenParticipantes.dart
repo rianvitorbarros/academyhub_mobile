@@ -1,962 +1,625 @@
 import 'dart:async';
-import 'dart:typed_data';
 
-import 'package:academyhub_mobile/model/class_model.dart';
-import 'package:academyhub_mobile/model/enrollment_model.dart';
-import 'package:academyhub_mobile/model/model_alunos.dart';
 import 'package:academyhub_mobile/model/registration_request_model.dart';
 import 'package:academyhub_mobile/providers/auth_provider.dart';
-import 'package:academyhub_mobile/providers/class_provider.dart';
 import 'package:academyhub_mobile/providers/school_provider.dart';
 import 'package:academyhub_mobile/screens/ScreenCadastroAluno.dart';
-import 'package:academyhub_mobile/services/enrollment_service.dart';
+import 'package:academyhub_mobile/screens/students/registration_requests.dart';
+import 'package:academyhub_mobile/screens/students/student_actions.dart';
+import 'package:academyhub_mobile/screens/students/student_directory.dart';
+import 'package:academyhub_mobile/screens/students/student_filters_sheet.dart';
+import 'package:academyhub_mobile/screens/students/student_list_row.dart';
+import 'package:academyhub_mobile/screens/students/student_page.dart';
 import 'package:academyhub_mobile/services/notification.service.dart';
 import 'package:academyhub_mobile/services/registration_request_service.dart';
-import 'package:academyhub_mobile/services/student_photo_cache.dart';
-import 'package:academyhub_mobile/services/student_service.dart';
 import 'package:academyhub_mobile/services/websocket.dart';
-import 'package:academyhub_mobile/widgets/request_details_dialog.dart';
-import 'package:academyhub_mobile/widgets/student_details_popup.dart';
-
-import 'package:dropdown_button2/dropdown_button2.dart';
+import 'package:academyhub_mobile/util/student_directory_rules.dart';
+import 'package:academyhub_mobile/widgets/kit/app_kit.dart';
+import 'package:academyhub_mobile/widgets/kit/collapsing_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_phosphor_icons/flutter_phosphor_icons.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart' as intl;
 import 'package:provider/provider.dart';
 
+/// Alunos da escola e pedidos de matrícula.
 class ScreenparticipantesMobile extends StatefulWidget {
-  const ScreenparticipantesMobile({super.key});
+  /// Menu inferior que se recolhe ao descer a lista.
+  final CollapsingMenuController? menu;
+  final StudentDirectory? directory;
+
+  const ScreenparticipantesMobile({super.key, this.menu, this.directory});
 
   @override
   State<ScreenparticipantesMobile> createState() =>
       _ScreenparticipantesMobileState();
 }
 
-class _ScreenparticipantesMobileState extends State<ScreenparticipantesMobile>
-    with SingleTickerProviderStateMixin {
-  // --- Serviços ---
-  final StudentService _studentService = StudentService();
-  final EnrollmentService _enrollmentService = EnrollmentService();
-  final RegistrationRequestService _requestService =
-      RegistrationRequestService();
-  final WebSocketService _webSocketService = WebSocketService();
-  StreamSubscription? _socketSubscription;
+class _ScreenparticipantesMobileState extends State<ScreenparticipantesMobile> {
+  late final _directory = widget.directory ?? StudentDirectory();
+  final _requestService = RegistrationRequestService();
+  final _search = TextEditingController();
+  final _scroll = ScrollController();
+  StreamSubscription? _socket;
+  Timer? _typing;
 
-  // --- Estado de Controle ---
-  int _selectedTabIndex = 0;
-  late TabController _tabController;
-
-  // --- Listas de Dados ---
-  List<Student> _allStudents = [];
-  List<Enrollment> _allActiveEnrollments = [];
-  List<ClassModel> _availableClasses = [];
-  List<RegistrationRequest> _pendingRequests = [];
-
-  String? _error;
-  bool _isLoading = true;
-
-  // --- Controllers de Filtro ---
-  final _searchNameController = TextEditingController();
-  final _searchTutorController = TextEditingController();
-  String? _selectedClassId;
-  String? _selectedEnrollmentStatus;
-
-  // --- Estado do Modal de Filtro ---
-  bool _showFilterModal = false;
-
-  bool get _hasActiveFilters =>
-      _searchNameController.text.isNotEmpty ||
-      _searchTutorController.text.isNotEmpty ||
-      _selectedClassId != null ||
-      _selectedEnrollmentStatus != null;
+  bool _showingRequests = false;
+  String _query = '';
+  StudentFilters _filters = const StudentFilters();
+  List<StudentEntry> _visible = const [];
+  List<RegistrationRequest>? _requests;
+  Object? _requestsError;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    _tabController.addListener(() {
-      setState(() {
-        _selectedTabIndex = _tabController.index;
-      });
-    });
-
-    _searchNameController.addListener(() => setState(() {}));
-    _searchTutorController.addListener(() => setState(() {}));
-
+    _directory.addListener(_refilter);
+    _search.addListener(_onTyping);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _fetchData();
-      _listenToSocketEvents();
-    });
-  }
-
-  Future<void> _fetchData() async {
-    if (!mounted) return;
-
-    setState(() {
-      _isLoading = true;
-      _error = null;
-    });
-
-    final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    final schoolProvider = Provider.of<SchoolProvider>(context, listen: false);
-    final token = authProvider.token;
-
-    if (token == null) {
-      if (mounted) {
-        setState(() {
-          _error = "Erro de autenticação.";
-          _isLoading = false;
-        });
-      }
-      return;
-    }
-
-    try {
-      final userSchoolId = authProvider.user?.schoolId;
-      Future<void> schoolFuture = Future.value(null);
-
-      if (userSchoolId != null && schoolProvider.school == null) {
-        schoolFuture = schoolProvider.loadSchoolData(userSchoolId, token);
-      }
-
-      final results = await Future.wait([
-        _studentService.getStudents(token),
-        _enrollmentService.getEnrollments(token, filter: {'status': 'Ativa'}),
-        Provider.of<ClassProvider>(context, listen: false).fetchClasses(token),
-        schoolFuture,
-      ]);
-
-      List<RegistrationRequest> requests = [];
-      try {
-        requests = await _requestService.getPendingRequests(token);
-      } catch (e) {
-        debugPrint("Aviso: Falha ao carregar solicitações: $e");
-      }
-
-      if (mounted) {
-        setState(() {
-          _allStudents = List<Student>.from(results[0] as List<Student>);
-          _allActiveEnrollments =
-              List<Enrollment>.from(results[1] as List<Enrollment>);
-          _availableClasses = List<ClassModel>.from(
-              Provider.of<ClassProvider>(context, listen: false).classes);
-          _availableClasses.sort((a, b) => a.name.compareTo(b.name));
-
-          _pendingRequests = requests;
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      debugPrint("Erro Fetch: $e");
-      if (mounted) {
-        setState(() {
-          _error = e.toString().replaceAll('Exception: ', '');
-          _isLoading = false;
-        });
-      }
-    }
-  }
-
-  void _listenToSocketEvents() {
-    _socketSubscription?.cancel();
-    _socketSubscription = _webSocketService.stream.listen((message) {
-      final type = message['type'];
-      if (type == 'NEW_REGISTRATION_REQUEST' ||
-          type == 'registration:created') {
-        _refreshRequestsOnly();
-      }
-    });
-  }
-
-  Future<void> _refreshRequestsOnly() async {
-    final token = Provider.of<AuthProvider>(context, listen: false).token;
-    if (token == null) return;
-    try {
-      final requests = await _requestService.getPendingRequests(token);
-      if (mounted) setState(() => _pendingRequests = requests);
-    } catch (e) {
-      debugPrint("Erro ao atualizar requests via socket: $e");
-    }
-  }
-
-  void _copyLink() {
-    final schoolProvider = Provider.of<SchoolProvider>(context, listen: false);
-    final link = schoolProvider.publicRegistrationLink;
-    if (link.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content: Text('Link não disponível no momento'),
-          backgroundColor: Colors.red));
-      return;
-    }
-    Clipboard.setData(ClipboardData(text: link));
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Row(children: [
-        const Icon(PhosphorIcons.link, color: Colors.white),
-        SizedBox(width: 10.w),
-        const Text('Link de matrícula copiado!')
-      ]),
-      backgroundColor: Colors.indigo,
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10.r)),
-    ));
-  }
-
-  void _handleApproveRequest(RegistrationRequest request) {
-    showDialog(
-      context: context,
-      builder: (context) => RequestDetailsDialog(
-        request: request,
-        onApprove: () {
-          Navigator.pop(context);
-          _fetchData();
-          NotificationService.instance.showApprovalSuccessNotification(
-              request.studentData['fullName'] ?? 'Aluno');
-        },
-        onReject: () {
-          Navigator.pop(context);
-          _fetchData();
-        },
-      ),
-    );
-  }
-
-  void _showStudentDetailsPopup(Student student) {
-    showDialog(
-      context: context,
-      barrierDismissible: true,
-      builder: (_) => StudentDetailsPopup(student: student),
-    ).then((value) {
-      if (value == true) _fetchData();
-    });
-  }
-
-  void _showCadastroAlunoPopup() {
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => CadastroAlunoDialog(
-        onSaveSuccess: () => _fetchData(),
-      ),
-    );
-  }
-
-  void _toggleFilterModal() {
-    setState(() {
-      _showFilterModal = !_showFilterModal;
+      _load();
+      _socket = WebSocketService().stream.listen((message) {
+        final type = message['type'];
+        if (type == 'NEW_REGISTRATION_REQUEST' ||
+            type == 'registration:created') {
+          _loadRequests();
+        }
+      });
     });
   }
 
   @override
   void dispose() {
-    _searchNameController.dispose();
-    _searchTutorController.dispose();
-    _socketSubscription?.cancel();
-    _tabController.dispose();
+    _typing?.cancel();
+    _socket?.cancel();
+    _directory.removeListener(_refilter);
+    if (widget.directory == null) _directory.dispose();
+    _search.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
-  List<Student> _applyStudentFilters(
-      List<Student> students, Map<String, Enrollment> activeEnrollmentMap) {
-    final searchNome = _searchNameController.text.toLowerCase();
-    final searchTutor = _searchTutorController.text.toLowerCase();
-
-    return students.where((student) {
-      final enrollment = activeEnrollmentMap[student.id];
-      final isEnrolled = enrollment != null;
-
-      final matchesNome = student.fullName.toLowerCase().contains(searchNome);
-      final matchesTutor = searchTutor.isEmpty ||
-          student.tutors.any((tutor) =>
-              tutor.tutorInfo.fullName.toLowerCase().contains(searchTutor) ||
-              tutor.tutorInfo.phoneNumber.contains(searchTutor));
-      final matchesStatus = _selectedEnrollmentStatus == null ||
-          (_selectedEnrollmentStatus == 'Matriculados' && isEnrolled) ||
-          (_selectedEnrollmentStatus == 'Não Matriculados' && !isEnrolled);
-      final matchesTurma = _selectedClassId == null ||
-          (isEnrolled && enrollment.classInfo.id == _selectedClassId);
-
-      return matchesNome && matchesTutor && matchesStatus && matchesTurma;
-    }).toList();
+  // ----------------------------------------------------------------- dados
+  Future<void> _load() async {
+    final auth = context.read<AuthProvider>();
+    final school = context.read<SchoolProvider>();
+    final token = auth.token;
+    if (token == null) return;
+    final schoolId = auth.user?.schoolId;
+    if (schoolId != null && school.school == null) {
+      unawaited(school.loadSchoolData(schoolId, token));
+    }
+    unawaited(_loadRequests());
+    try {
+      await _directory.load(token);
+    } catch (error) {
+      if (mounted) showAppError(context, error);
+    }
   }
 
-  List<RegistrationRequest> _applyRequestFilters() {
-    final searchNome = _searchNameController.text.toLowerCase();
-    if (searchNome.isEmpty) return _pendingRequests;
-    return _pendingRequests.where((req) {
-      final name = req.studentData['fullName']?.toString().toLowerCase() ?? '';
-      return name.contains(searchNome);
-    }).toList();
+  Future<void> _loadRequests() async {
+    final token = context.read<AuthProvider>().token;
+    if (token == null) return;
+    try {
+      final requests = await _requestService.getPendingRequests(token);
+      if (mounted) {
+        setState(() {
+          _requests = requests;
+          _requestsError = null;
+        });
+      }
+    } catch (error) {
+      if (mounted) setState(() => _requestsError = error);
+    }
   }
 
-  void _clearFilters() {
-    _searchNameController.clear();
-    _searchTutorController.clear();
-    setState(() {
-      _selectedClassId = null;
-      _selectedEnrollmentStatus = null;
+  void _onTyping() {
+    if (_search.text == _query) return;
+    _typing?.cancel();
+    _typing = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted || _search.text == _query) return;
+      _query = _search.text;
+      _refilter();
+      _backToTop();
     });
+    // O X de limpar aparece na hora.
+    setState(() {});
   }
 
+  void _refilter() {
+    if (!mounted) return;
+    setState(() => _visible = filterStudents(_directory.entries,
+        query: _query, filters: _filters, today: DateTime.now()));
+  }
+
+  void _backToTop() {
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    widget.menu?.show();
+  }
+
+  void _applyFilters(StudentFilters filters) {
+    _filters = filters;
+    _refilter();
+    _backToTop();
+  }
+
+  void _clearAll() {
+    _typing?.cancel();
+    _query = '';
+    _search.clear();
+    _applyFilters(const StudentFilters());
+  }
+
+  // ----------------------------------------------------------------- ações
+  void _copyLink() {
+    final link = context.read<SchoolProvider>().publicRegistrationLink;
+    if (link.isEmpty) {
+      showAppMessage(
+          context, 'O link ainda não carregou. Tente de novo em instantes.',
+          error: true);
+      return;
+    }
+    Clipboard.setData(ClipboardData(text: link));
+    showAppMessage(context, 'Link de matrícula copiado.');
+  }
+
+  void _addStudent() => showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => CadastroAlunoDialog(onSaveSuccess: _load),
+      );
+
+  Future<void> _openFilters() async {
+    final picked = await showStudentFilters(
+      context,
+      filters: _filters,
+      classes: _directory.classes,
+      count: (filters) => filterStudents(_directory.entries,
+              query: _query, filters: filters, today: DateTime.now())
+          .length,
+    );
+    if (picked != null && mounted) _applyFilters(picked);
+  }
+
+  Future<void> _openStudent(StudentEntry entry,
+      [StudentShortcut shortcut = StudentShortcut.open]) async {
+    FocusScope.of(context).unfocus();
+    await openAppPage<void>(
+        context,
+        StudentPage(
+            directory: _directory,
+            studentId: entry.student.id,
+            shortcut: shortcut));
+    widget.menu?.show();
+  }
+
+  Future<void> _openActions(StudentEntry entry) async {
+    FocusScope.of(context).unfocus();
+    final shortcut = await showStudentActions(context, _directory, entry);
+    if (shortcut != null && mounted) await _openStudent(entry, shortcut);
+  }
+
+  Future<void> _review(RegistrationRequest request) async {
+    final decision = await openAppPage<RequestDecision>(
+        context, RegistrationRequestPage(request: request));
+    if (decision == null || !mounted) return;
+    if (decision == RequestDecision.approved) {
+      NotificationService.instance
+          .showApprovalSuccessNotification(requestStudentName(request));
+    } else {
+      showAppMessage(context, 'Pedido recusado.');
+    }
+    await _load();
+  }
+
+  // ------------------------------------------------------------------ tela
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final isDark = theme.brightness == Brightness.dark;
+    final c = AppColors.of(context);
+    final lists = _showingRequests ? _requestList() : _studentList();
+    return ColoredBox(
+      color: c.background,
+      child: SafeArea(
+        bottom: false,
+        child: Column(children: [
+          _header(c),
+          Expanded(
+            child: CollapseMenuOnScroll(
+              controller: widget.menu,
+              enabled: _showingRequests
+                  ? (_requests?.isNotEmpty ?? false)
+                  : _visible.isNotEmpty,
+              child: lists,
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
 
-    // Cores adaptadas para mobile
-    final Color textPrimary = isDark ? Colors.white : Colors.black;
-    final Color textSecondary =
-        isDark ? Colors.grey[400]! : const Color(0xff777F85);
-    final Color scaffoldBackground =
-        isDark ? const Color(0xFF121212) : const Color(0xFFF5F7FA);
-
-    final activeEnrollmentMap = {
-      for (var e in _allActiveEnrollments) e.student.id: e
-    };
-    final filteredStudents =
-        _applyStudentFilters(_allStudents, activeEnrollmentMap);
-    final filteredRequests = _applyRequestFilters();
-
-    return ScreenUtilInit(
-      designSize: const Size(360, 800),
-      builder: (context, child) {
-        return Scaffold(
-          backgroundColor: scaffoldBackground,
-          body: SafeArea(
-            bottom: false, // Permite que a lista role por trás do menu inferior
-            child: CustomScrollView(
-              slivers: [
-                // --- 1. HEADER (Rola com a tela) ---
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: EdgeInsets.fromLTRB(16.w, 0.sp, 16.w,
-                        0), // Top padding ajustado para a AppBar de vidro
-                    child: Column(
-                      children: [
-                        // Título
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  "Participantes",
-                                  style: GoogleFonts.sairaCondensed(
-                                    fontWeight: FontWeight.w700,
-                                    color: textPrimary,
-                                    fontSize: 28.sp,
-                                  ),
-                                ),
-                                Text(
-                                  "Gerencie alunos e solicitações",
-                                  style: GoogleFonts.ubuntu(
-                                    fontWeight: FontWeight.w500,
-                                    color: textSecondary,
-                                    fontSize: 12.sp,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            // Botão de Copiar Link
-                            IconButton(
-                              onPressed: _copyLink,
-                              icon: Icon(PhosphorIcons.link,
-                                  color: theme.primaryColor, size: 24.sp),
-                              tooltip: 'Copiar link de matrícula',
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: 20.h),
-                      ],
-                    ),
-                  ),
+  Widget _header(AppColors c) {
+    final total = _directory.entries.length;
+    final searching = _query.trim().isNotEmpty || _filters.activeCount > 0;
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 6, 8, 0),
+        child: Row(children: [
+          Expanded(
+            child: Wrap(
+              crossAxisAlignment: WrapCrossAlignment.end,
+              spacing: 10,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text('Participantes', style: appTitle(30, c.text)),
                 ),
-
-                // --- 2. FILTROS FIXOS (Sticky Header) ---
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _StickyHeaderDelegate(
-                    minHeight: 130.h, // Altura suficiente para Tabs + Busca
-                    maxHeight: 130.h,
-                    child: Container(
-                      color:
-                          scaffoldBackground, // Fundo opaco para esconder a lista ao rolar
-                      padding: EdgeInsets.symmetric(
-                          horizontal: 16.w, vertical: 10.h),
-                      child: Column(
-                        children: [
-                          // Tabs (Alunos / Solicitações)
-                          Container(
-                            height: 45.h,
-                            decoration: BoxDecoration(
-                              color: theme.cardColor,
-                              borderRadius: BorderRadius.circular(12.r),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: Colors.black.withOpacity(0.05),
-                                  blurRadius: 4,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: TabBar(
-                              controller: _tabController,
-                              labelColor: theme.primaryColor,
-                              unselectedLabelColor: textSecondary,
-                              indicatorColor: theme.primaryColor,
-                              indicatorWeight: 3,
-                              labelStyle: GoogleFonts.inter(
-                                  fontSize: 14.sp, fontWeight: FontWeight.w600),
-                              tabs: [
-                                Tab(text: 'Alunos'),
-                                Tab(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text('Solicitações'),
-                                      if (_pendingRequests.isNotEmpty) ...[
-                                        SizedBox(width: 6.w),
-                                        Container(
-                                          padding: EdgeInsets.all(4.w),
-                                          decoration: BoxDecoration(
-                                            color: Colors.red,
-                                            shape: BoxShape.circle,
-                                          ),
-                                          child: Text(
-                                            '${_pendingRequests.length}',
-                                            style: TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 10.sp,
-                                                fontWeight: FontWeight.bold),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-
-                          SizedBox(height: 12.h),
-
-                          // Barra de Busca e Ações
-                          Row(
-                            children: [
-                              Expanded(
-                                child: Container(
-                                  height: 45.h,
-                                  decoration: BoxDecoration(
-                                    color: isDark
-                                        ? Colors.grey[800]
-                                        : Colors.white,
-                                    borderRadius: BorderRadius.circular(12.r),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withOpacity(0.05),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: TextField(
-                                    controller: _searchNameController,
-                                    style: TextStyle(
-                                        color: isDark
-                                            ? Colors.white
-                                            : Colors.black),
-                                    decoration: InputDecoration(
-                                      hintText: _selectedTabIndex == 0
-                                          ? 'Buscar aluno...'
-                                          : 'Buscar candidato...',
-                                      hintStyle: TextStyle(
-                                          color: textSecondary.withOpacity(0.6),
-                                          fontSize: 14.sp),
-                                      border: InputBorder.none,
-                                      prefixIcon: Icon(
-                                          PhosphorIcons.magnifying_glass,
-                                          color: textSecondary,
-                                          size: 20.sp),
-                                      suffixIcon: _searchNameController
-                                              .text.isNotEmpty
-                                          ? IconButton(
-                                              icon: Icon(Icons.clear,
-                                                  size: 18.sp,
-                                                  color: textSecondary),
-                                              onPressed: () =>
-                                                  _searchNameController.clear(),
-                                            )
-                                          : null,
-                                      contentPadding:
-                                          EdgeInsets.symmetric(vertical: 10.h),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: 10.w),
-                              // Botão Filtros Avançados (Só na aba Alunos)
-                              if (_selectedTabIndex == 0)
-                                InkWell(
-                                  onTap: _toggleFilterModal,
-                                  borderRadius: BorderRadius.circular(12.r),
-                                  child: Container(
-                                    height: 45.h,
-                                    width: 45.h,
-                                    decoration: BoxDecoration(
-                                        color: _hasActiveFilters
-                                            ? theme.primaryColor
-                                            : (isDark
-                                                ? Colors.grey[800]
-                                                : Colors.white),
-                                        borderRadius:
-                                            BorderRadius.circular(12.r),
-                                        boxShadow: [
-                                          BoxShadow(
-                                              color: Colors.black
-                                                  .withOpacity(0.05),
-                                              blurRadius: 4,
-                                              offset: Offset(0, 2))
-                                        ],
-                                        border: Border.all(
-                                            color: _hasActiveFilters
-                                                ? Colors.transparent
-                                                : Colors.grey
-                                                    .withOpacity(0.3))),
-                                    child: Icon(PhosphorIcons.funnel_simple,
-                                        color: _hasActiveFilters
-                                            ? Colors.white
-                                            : textSecondary,
-                                        size: 20.sp),
-                                  ),
-                                ),
-                              SizedBox(width: 10.w),
-                              // Botão Novo
-                              if (_selectedTabIndex == 0)
-                                InkWell(
-                                  onTap: _showCadastroAlunoPopup,
-                                  borderRadius: BorderRadius.circular(12.r),
-                                  child: Container(
-                                    height: 45.h,
-                                    width: 45.h,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          isDark ? Colors.white : Colors.black,
-                                      borderRadius: BorderRadius.circular(12.r),
-                                      boxShadow: [
-                                        BoxShadow(
-                                            color:
-                                                Colors.black.withOpacity(0.1),
-                                            blurRadius: 4,
-                                            offset: Offset(0, 2))
-                                      ],
-                                    ),
-                                    child: Icon(PhosphorIcons.plus,
-                                        color: isDark
-                                            ? Colors.black
-                                            : Colors.white,
-                                        size: 20.sp),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                if (_directory.loaded)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(total == 1 ? '1 aluno' : '$total alunos',
+                        style: appText(14, c.textSoft)),
                   ),
-                ),
-
-                // --- 3. LISTA DE CONTEÚDO (Alunos ou Requests) ---
-                if (_isLoading)
-                  const SliverFillRemaining(
-                      child: Center(child: CircularProgressIndicator()))
-                else if (_error != null)
-                  SliverFillRemaining(
-                    child: Center(
-                        child: Text("Erro: $_error",
-                            style: TextStyle(color: Colors.red))),
-                  )
-                else if (_selectedTabIndex == 0)
-                  // Lista de Alunos
-                  filteredStudents.isEmpty
-                      ? _buildEmptyState(
-                          "Nenhum aluno encontrado", textSecondary)
-                      : SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              final student = filteredStudents[index];
-                              final enrollment =
-                                  activeEnrollmentMap[student.id];
-                              return Padding(
-                                padding: EdgeInsets.symmetric(
-                                    horizontal: 16.w, vertical: 6.h),
-                                child: _buildStudentCard(
-                                    student, enrollment, theme, isDark),
-                              );
-                            },
-                            childCount: filteredStudents.length,
-                          ),
-                        )
-                else
-                  // Lista de Solicitações
-                  filteredRequests.isEmpty
-                      ? _buildEmptyState(
-                          "Nenhuma solicitação pendente", textSecondary)
-                      : SliverList(
-                          delegate: SliverChildBuilderDelegate(
-                            (context, index) {
-                              return Padding(
-                                padding: EdgeInsets.symmetric(
-                                    horizontal: 16.w, vertical: 6.h),
-                                child: _buildRequestCard(
-                                    filteredRequests[index], theme, isDark),
-                              );
-                            },
-                            childCount: filteredRequests.length,
-                          ),
-                        ),
-
-                // Espaço final para o FAB/Menu não cobrir o último item
-                SliverToBoxAdapter(child: SizedBox(height: 100.h)),
               ],
             ),
           ),
+          AppIconButton(PhosphorIcons.link,
+              label: 'Copiar link de matrícula',
+              color: c.text,
+              onPressed: _copyLink),
+          const SizedBox(width: 4),
+          Tooltip(
+            message: 'Cadastrar aluno',
+            child: Semantics(
+              button: true,
+              label: 'Cadastrar aluno',
+              child: Material(
+                color: c.primary,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: _addStudent,
+                  child: const SizedBox.square(
+                    dimension: 44,
+                    child:
+                        Icon(PhosphorIcons.plus, size: 22, color: Colors.white),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+      _tabs(c),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+        child: Row(children: [
+          Expanded(child: _searchField(c)),
+          if (!_showingRequests) ...[
+            const SizedBox(width: 10),
+            _filterButton(c),
+          ],
+        ]),
+      ),
+      if (_showingRequests)
+        const SizedBox(height: 12)
+      else ...[
+        if (_filters.activeCount > 0) _activeFilters(),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+                !_directory.loaded
+                    ? _filters.order.description
+                    : searching
+                        ? '${_visible.length == 1 ? '1 encontrado' : '${_visible.length} encontrados'} · ${_filters.order.description}'
+                        : _filters.order.description,
+                style: appText(13, c.textSoft)),
+          ),
+        ),
+      ],
+    ]);
+  }
+
+  Widget _tabs(AppColors c) {
+    final pending = _requests?.length ?? 0;
+    Widget tab(String label, bool requests, [Widget? badge]) {
+      final active = _showingRequests == requests;
+      return Semantics(
+        selected: active,
+        button: true,
+        child: InkWell(
+          onTap: () {
+            if (active) return;
+            setState(() => _showingRequests = requests);
+            widget.menu?.show();
+          },
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 46),
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                    width: 3, color: active ? c.green : Colors.transparent),
+              ),
+            ),
+            child: Row(children: [
+              Text(label,
+                  style: appText(15, active ? c.green : c.textMid,
+                      weight: active ? FontWeight.w600 : FontWeight.w500)),
+              if (badge != null) ...[const SizedBox(width: 6), badge],
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.only(top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12),
+      decoration:
+          BoxDecoration(border: Border(bottom: BorderSide(color: c.border))),
+      child: Row(children: [
+        tab('Alunos', false),
+        const SizedBox(width: 16),
+        tab(
+          'Solicitações',
+          true,
+          pending == 0
+              ? null
+              : Container(
+                  constraints:
+                      const BoxConstraints(minWidth: 20, minHeight: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                      color: c.redFill,
+                      borderRadius: BorderRadius.circular(10)),
+                  child: Text('$pending',
+                      style: appText(12, Colors.white,
+                          weight: FontWeight.w700, height: 1.2)),
+                ),
+        ),
+      ]),
+    );
+  }
+
+  Widget _searchField(AppColors c) => Semantics(
+        label: _showingRequests ? 'Buscar pedido' : 'Buscar aluno',
+        child: TextField(
+          controller: _search,
+          textInputAction: TextInputAction.search,
+          style: appText(15.5, c.text),
+          decoration: appInput(context,
+                  hint: _showingRequests
+                      ? 'Nome do aluno'
+                      : 'Nome, responsável ou matrícula',
+                  suffix: _search.text.isEmpty
+                      ? null
+                      : AppIconButton(PhosphorIcons.x,
+                          label: 'Limpar busca',
+                          size: 18,
+                          onPressed: _search.clear))
+              .copyWith(
+            prefixIcon: Icon(PhosphorIcons.magnifying_glass,
+                size: 20, color: c.textSoft),
+          ),
+        ),
+      );
+
+  Widget _filterButton(AppColors c) {
+    final count = _filters.activeCount;
+    return Badge(
+      isLabelVisible: count > 0,
+      label: Text('$count'),
+      backgroundColor: c.primary,
+      textColor: Colors.white,
+      child: Material(
+        color: c.card,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(color: count > 0 ? c.green : c.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox.square(
+          dimension: 48,
+          child: AppIconButton(PhosphorIcons.funnel_simple,
+              label: count == 0 ? 'Filtros' : 'Filtros, $count ativos',
+              color: count > 0 ? c.green : c.text,
+              onPressed: _directory.loaded ? _openFilters : null),
+        ),
+      ),
+    );
+  }
+
+  Widget _activeFilters() {
+    final f = _filters;
+    final className = _directory.classes
+        .where((item) => item.$1 == f.classId)
+        .firstOrNull
+        ?.$2;
+    final chips = <(String, StudentFilters)>[
+      if (f.enrolled != null)
+        (
+          f.enrolled! ? 'Matriculados' : 'Sem matrícula',
+          f.copyWith(enrolled: () => null)
+        ),
+      if (f.classId != null)
+        (className ?? 'Turma', f.copyWith(classId: () => null)),
+      if (f.healthAlert != null)
+        (
+          f.healthAlert! ? 'Com alerta de saúde' : 'Sem alerta de saúde',
+          f.copyWith(healthAlert: () => null)
+        ),
+      if (f.ageLabel != null)
+        (f.ageLabel!, f.copyWith(minAge: () => null, maxAge: () => null)),
+      if (f.order != StudentOrder.newest)
+        (f.order.label, f.copyWith(order: StudentOrder.newest)),
+    ];
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Row(children: [
+        for (final (label, without) in chips)
+          Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: _RemovableChip(label, onRemove: () => _applyFilters(without)),
+          ),
+      ]),
+    );
+  }
+
+  /// Espaço para o último aluno não ficar atrás do menu inferior.
+  EdgeInsets get _listPadding => EdgeInsets.only(bottom: 110.h);
+
+  /// Estado vazio que ainda dá para puxar para atualizar.
+  Widget _scrollableState(Widget child) => LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: _listPadding,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+                minHeight: (box.maxHeight - _listPadding.bottom)
+                    .clamp(0, double.infinity)),
+            child: child,
+          ),
+        ),
+      );
+
+  Widget _refreshable(Widget child) => RefreshIndicator(
+        color: AppColors.of(context).green,
+        backgroundColor: AppColors.of(context).card,
+        onRefresh: _load,
+        child: child,
+      );
+
+  Widget _studentList() {
+    if (!_directory.loaded) {
+      final error = _directory.error;
+      return error != null
+          ? AppStateView.error(error, onRetry: _load)
+          : Semantics(
+              label: 'Carregando alunos',
+              child: ListView.builder(
+                physics: const NeverScrollableScrollPhysics(),
+                padding: EdgeInsets.zero,
+                itemCount: 9,
+                itemBuilder: (_, __) => const StudentListRowSkeleton(),
+              ),
+            );
+    }
+    if (_visible.isEmpty) {
+      return _refreshable(_scrollableState(_directory.entries.isEmpty
+          ? AppStateView(
+              icon: PhosphorIcons.student,
+              title: 'Nenhum aluno ainda',
+              text: 'Cadastre o primeiro aluno ou envie o link de matrícula '
+                  'para os pais.',
+              action: 'Cadastrar aluno',
+              onAction: _addStudent)
+          : AppStateView(
+              icon: PhosphorIcons.magnifying_glass,
+              title: 'Nenhum aluno encontrado',
+              text: 'Confira a busca ou tire algum filtro.',
+              action: 'Limpar busca e filtros',
+              onAction: _clearAll)));
+    }
+    final today = DateTime.now();
+    final visible = _visible;
+    return _refreshable(ListView.builder(
+      key: const PageStorageKey('alunos'),
+      controller: _scroll,
+      physics: const AlwaysScrollableScrollPhysics(),
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: _listPadding,
+      itemCount: visible.length,
+      itemBuilder: (_, index) {
+        final entry = visible[index];
+        return StudentListRow(
+          key: ValueKey(entry.student.id),
+          entry: entry,
+          number: studentRowNumber(visible.length, index),
+          today: today,
+          onOpen: () => _openStudent(entry),
+          onActions: () => _openActions(entry),
         );
       },
-    );
+    ));
   }
 
-  Widget _buildEmptyState(String message, Color textColor) {
-    return SliverFillRemaining(
-      hasScrollBody: false,
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(PhosphorIcons.magnifying_glass,
-                size: 48.sp, color: Colors.grey.withOpacity(0.5)),
-            SizedBox(height: 16.h),
-            Text(message,
-                style: GoogleFonts.inter(fontSize: 16.sp, color: textColor)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStudentCard(
-    Student student,
-    Enrollment? enrollment,
-    ThemeData theme,
-    bool isDark,
-  ) {
-    final primaryTutor = student.tutors.isNotEmpty
-        ? student.tutors.first.tutorInfo.fullName
-        : 'Sem tutor';
-
-    return Card(
-      margin: EdgeInsets.zero, // Controlado pelo Padding do SliverList
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16.r),
-        side: BorderSide(color: isDark ? Colors.grey[800]! : Colors.grey[200]!),
-      ),
-      color: theme.cardColor,
-      child: InkWell(
-        onTap: () => _showStudentDetailsPopup(student),
-        borderRadius: BorderRadius.circular(16.r),
-        child: Padding(
-          padding: EdgeInsets.all(16.w),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              StudentAvatarMobile(
-                studentId: student.id,
-                fullName: student.fullName,
-                radius: 28.r,
-                fontSize: 16.sp,
-                hasEnrollment: enrollment != null,
-              ),
-              SizedBox(width: 16.w),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      student.fullName,
-                      style: GoogleFonts.inter(
-                        fontSize: 16.sp,
-                        fontWeight: FontWeight.bold,
-                        color: isDark ? Colors.white : Colors.black87,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                    SizedBox(height: 4.h),
-                    Row(
-                      children: [
-                        Icon(PhosphorIcons.user,
-                            size: 14.sp, color: Colors.grey),
-                        SizedBox(width: 4.w),
-                        Expanded(
-                          child: Text(
-                            primaryTutor,
-                            style: GoogleFonts.inter(
-                                fontSize: 13.sp, color: Colors.grey[600]),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: 8.h),
-                    Container(
-                      padding:
-                          EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-                      decoration: BoxDecoration(
-                        color: enrollment != null
-                            ? Colors.green.withOpacity(0.1)
-                            : Colors.orange.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(6.r),
-                      ),
-                      child: Text(
-                        enrollment != null
-                            ? enrollment.classInfo.name
-                            : 'Sem matrícula',
-                        style: GoogleFonts.inter(
-                          fontSize: 11.sp,
-                          fontWeight: FontWeight.w600,
-                          color:
-                              enrollment != null ? Colors.green : Colors.orange,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(PhosphorIcons.caret_right, color: Colors.grey[300]),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildRequestCard(
-    RegistrationRequest request,
-    ThemeData theme,
-    bool isDark,
-  ) {
-    final candidateName = request.studentData['fullName'] ?? 'Sem nome';
-
-    return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16.r),
-        side: BorderSide(color: Colors.blue.withOpacity(0.2)),
-      ),
-      color: isDark
-          ? Colors.blue.withOpacity(0.05)
-          : Colors.blue.withOpacity(0.02),
-      child: Padding(
-        padding: EdgeInsets.all(16.w),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Container(
-                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 4.h),
-                  decoration: BoxDecoration(
-                    color: Colors.orange.withOpacity(0.1),
-                    borderRadius: BorderRadius.circular(8.r),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(PhosphorIcons.clock,
-                          size: 14.sp, color: Colors.orange),
-                      SizedBox(width: 4.w),
-                      Text('PENDENTE',
-                          style: TextStyle(
-                              fontSize: 11.sp,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.orange)),
-                    ],
-                  ),
-                ),
-                Text(
-                  intl.DateFormat('dd/MM HH:mm').format(request.createdAt),
-                  style: TextStyle(fontSize: 12.sp, color: Colors.grey),
-                ),
-              ],
-            ),
-            SizedBox(height: 12.h),
-            Text(
-              candidateName,
-              style: GoogleFonts.inter(
-                  fontSize: 18.sp,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : Colors.black),
-            ),
-            SizedBox(height: 16.h),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _handleApproveRequest(request),
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.blue,
-                      side: BorderSide(color: Colors.blue.withOpacity(0.5)),
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8.r)),
-                    ),
-                    child: Text("Revisar"),
-                  ),
-                ),
-                SizedBox(width: 12.w),
-                Expanded(
-                  child: ElevatedButton(
-                    onPressed: () => _handleApproveRequest(request),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.blue,
-                      foregroundColor: Colors.white,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(8.r)),
-                    ),
-                    child: Text("Aprovar"),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
-    );
+  Widget _requestList() {
+    final requests = _requests;
+    if (requests == null) {
+      return _requestsError != null
+          ? AppStateView.error(_requestsError!, onRetry: _loadRequests)
+          : const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16),
+              child: SingleChildScrollView(child: AppSkeletonList(height: 140)),
+            );
+    }
+    final query = foldText(_query);
+    final visible = requests
+        .where((item) => foldText(requestStudentName(item)).contains(query))
+        .toList();
+    if (visible.isEmpty) {
+      return _refreshable(_scrollableState(requests.isEmpty
+          ? AppStateView(
+              icon: PhosphorIcons.tray,
+              title: 'Nenhum pedido esperando',
+              text: 'Os pedidos feitos pelo link de matrícula aparecem aqui.',
+              action: 'Copiar link de matrícula',
+              onAction: _copyLink)
+          : AppStateView(
+              icon: PhosphorIcons.magnifying_glass,
+              title: 'Nenhum pedido encontrado',
+              text: 'Confira o nome digitado.',
+              action: 'Limpar busca',
+              onAction: _search.clear)));
+    }
+    return _refreshable(ListView.separated(
+      key: const PageStorageKey('solicitacoes'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: _listPadding.copyWith(left: 16, right: 16),
+      itemCount: visible.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      itemBuilder: (_, index) => RegistrationRequestCard(
+          request: visible[index], onReview: () => _review(visible[index])),
+    ));
   }
 }
 
-// --- CLASSE DELEGATE PARA O HEADER FIXO ---
-class _StickyHeaderDelegate extends SliverPersistentHeaderDelegate {
-  final Widget child;
-  final double minHeight;
-  final double maxHeight;
-
-  _StickyHeaderDelegate({
-    required this.child,
-    required this.minHeight,
-    required this.maxHeight,
-  });
-
-  @override
-  Widget build(
-      BuildContext context, double shrinkOffset, bool overlapsContent) {
-    return SizedBox.expand(child: child);
-  }
-
-  @override
-  double get maxExtent => maxHeight;
-
-  @override
-  double get minExtent => minHeight;
-
-  @override
-  bool shouldRebuild(_StickyHeaderDelegate oldDelegate) {
-    return maxHeight != oldDelegate.maxHeight ||
-        minHeight != oldDelegate.minHeight ||
-        child != oldDelegate.child;
-  }
-}
-
-// --- WIDGET AVATAR MANTIDO ---
-class StudentAvatarMobile extends StatelessWidget {
-  final String studentId;
-  final String fullName;
-  final double radius;
-  final double fontSize;
-  final bool hasEnrollment;
-
-  const StudentAvatarMobile({
-    Key? key,
-    required this.studentId,
-    required this.fullName,
-    required this.radius,
-    required this.fontSize,
-    required this.hasEnrollment,
-  }) : super(key: key);
+/// Filtro ativo: tocar tira o filtro.
+class _RemovableChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onRemove;
+  const _RemovableChip(this.label, {required this.onRemove});
 
   @override
   Widget build(BuildContext context) {
-    String initials = '';
-    if (fullName.isNotEmpty) {
-      List<String> parts = fullName.trim().split(' ');
-      if (parts.length > 1) {
-        initials = '${parts[0][0]}${parts[parts.length - 1][0]}';
-      } else {
-        initials = parts[0][0];
-      }
-    }
-    initials = initials.toUpperCase();
-    final int colorIndex = initials.codeUnitAt(0) % Colors.primaries.length;
-    final Color bgColor = Colors.primaries[colorIndex].shade100;
-    final Color textColor = Colors.primaries[colorIndex].shade800;
-    final token = Provider.of<AuthProvider>(context, listen: false).token;
-
-    return Stack(
-      children: [
-        FutureBuilder<Uint8List?>(
-          future: StudentPhotoCache.instance.load(studentId, token ?? ''),
-          initialData: StudentPhotoCache.instance.peek(studentId),
-          builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting &&
-                snapshot.data == null) {
-              return CircleAvatar(
-                radius: radius,
-                backgroundColor: bgColor,
-                child: Text(initials,
-                    style: GoogleFonts.saira(
-                        fontSize: fontSize,
-                        fontWeight: FontWeight.bold,
-                        color: textColor)),
-              );
-            }
-            if (snapshot.hasData && snapshot.data != null) {
-              return CircleAvatar(
-                radius: radius,
-                backgroundColor: Colors.transparent,
-                backgroundImage: MemoryImage(snapshot.data!),
-              );
-            }
-            return CircleAvatar(
-              radius: radius,
-              backgroundColor: bgColor,
-              child: Text(initials,
-                  style: GoogleFonts.saira(
-                      fontSize: fontSize,
-                      fontWeight: FontWeight.bold,
-                      color: textColor)),
-            );
-          },
-        ),
-        if (hasEnrollment)
-          Positioned(
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: EdgeInsets.all(2.w),
-              decoration: BoxDecoration(
-                color: Colors.green,
-                shape: BoxShape.circle,
-                border:
-                    Border.all(color: Theme.of(context).cardColor, width: 2),
-              ),
-              child: Icon(Icons.check, size: 10.sp, color: Colors.white),
+    final c = AppColors.of(context);
+    return Semantics(
+      button: true,
+      label: 'Tirar o filtro $label',
+      excludeSemantics: true,
+      child: Material(
+        color: c.greenSoft,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onRemove,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 44),
+            child: Padding(
+              padding: const EdgeInsets.only(left: 15, right: 11),
+              child: Row(children: [
+                Text(label,
+                    style: appText(14, c.onGreenSoft,
+                        weight: FontWeight.w600, height: 1.2)),
+                const SizedBox(width: 7),
+                Icon(PhosphorIcons.x, size: 16, color: c.onGreenSoft),
+              ]),
             ),
           ),
-      ],
+        ),
+      ),
     );
   }
 }
