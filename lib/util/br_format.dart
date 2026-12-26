@@ -6,8 +6,7 @@ final _amount =
     NumberFormat.currency(locale: 'pt_BR', symbol: '', decimalDigits: 2);
 
 /// "R$ 560,00" a partir de centavos.
-String formatCents(int cents) =>
-    _money.format(cents / 100).replaceAll('\u00a0', ' ');
+String formatCents(int cents) => _money.format(cents / 100);
 
 /// "560,00", para preencher um campo.
 String formatAmount(num reais) => _amount.format(reais).trim();

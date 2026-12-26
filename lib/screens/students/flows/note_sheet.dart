@@ -145,9 +145,18 @@ Future<void> _consult(
 Future<void> fixAndRetry(
     BuildContext context, StudentFile file, FiscalDocument note) async {
   final taker = note.taker;
-  final link = file.student.tutors
-      .where((item) => item.tutorInfo.id == taker?.tutorId)
-      .firstOrNull;
+  final tutors = file.student.tutors;
+  final link = taker?.type == 'student'
+      ? null
+      : tutors
+              .where((item) =>
+                  item.tutorInfo.id == note.tutorId ||
+                  item.tutorInfo.fullName == taker?.name)
+              .firstOrNull ??
+          tutors
+              .where(
+                  (item) => item.tutorInfo.id == file.student.financialTutorId)
+              .firstOrNull;
   if (link != null) {
     if (!await openGuardianForm(context, file, link: link)) return;
   } else {
@@ -164,7 +173,7 @@ Future<void> _retry(
       title: 'Emitir a nota de novo?',
       message: 'A nota de ${competenceName(note.competence)}, de '
           '${formatCents(note.amountCents)}, vai para '
-          '${note.isSimulation ? 'o ambiente de testes' : 'a prefeitura'} com '
+          '${note.isTest ? 'o ambiente de testes' : 'a prefeitura'} com '
           'os dados atuais do cadastro.',
       confirm: 'Emitir de novo',
       cancel: 'Agora não');
@@ -278,7 +287,7 @@ class _NoteDetails extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
         child:
             Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          if (note.isSimulation || note.environment != 'production')
+          if (note.isTest)
             const Padding(
               padding: EdgeInsets.only(bottom: 10),
               child: AppNotice('Ambiente de testes',
@@ -298,7 +307,7 @@ class _NoteDetails extends StatelessWidget {
                 [
                   taker.name,
                   if ((taker.cpf ?? '').isNotEmpty)
-                    'CPF ${formatCpf(taker.cpf!)}',
+                    'CPF ${taker.cpf!.replaceAll('*', '•')}',
                 ].join('\n')),
           AppFact('Pedida por', _request),
           AppFact('Envio ao responsável', _delivery),
@@ -308,7 +317,32 @@ class _NoteDetails extends StatelessWidget {
           if (status == FiscalDocumentStatus.canceled &&
               (note.cancellationReason ?? '').isNotEmpty)
             AppFact('Motivo do cancelamento', note.cancellationReason!),
-          if (note.events.isNotEmpty) ...[
+        ]),
+      ),
+      if (status == FiscalDocumentStatus.rejected) ...[
+        row(PhosphorIcons.pencil_simple, 'Corrigir cadastro e reemitir',
+            _Action.fix),
+        row(PhosphorIcons.arrow_clockwise, 'Reemitir com o cadastro atual',
+            _Action.retry),
+      ],
+      if (status == FiscalDocumentStatus.processing)
+        row(PhosphorIcons.arrow_clockwise, 'Consultar situação',
+            _Action.consult),
+      if (noteHasPdf(note))
+        row(PhosphorIcons.file_pdf, 'Ver PDF', _Action.pdf,
+            subtitle: 'Baixar ou compartilhar'),
+      if (noteHasXml(note))
+        row(PhosphorIcons.file_code, 'Baixar XML', _Action.xml),
+      if (code.isNotEmpty)
+        row(PhosphorIcons.copy, 'Copiar código de verificação', _Action.copy),
+      if (status == FiscalDocumentStatus.issued && file.can.manageFinance)
+        row(PhosphorIcons.prohibit, 'Cancelar nota', _Action.cancel,
+            destructive: true),
+      if (note.events.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const AppSectionTitle('Andamento'),
             for (final event in note.events)
               Padding(
@@ -341,28 +375,8 @@ class _NoteDetails extends StatelessWidget {
                       ),
                     ]),
               ),
-          ],
-        ]),
-      ),
-      if (status == FiscalDocumentStatus.rejected) ...[
-        row(PhosphorIcons.pencil_simple, 'Corrigir cadastro e reemitir',
-            _Action.fix),
-        row(PhosphorIcons.arrow_clockwise, 'Reemitir com o cadastro atual',
-            _Action.retry),
-      ],
-      if (status == FiscalDocumentStatus.processing)
-        row(PhosphorIcons.arrow_clockwise, 'Consultar situação',
-            _Action.consult),
-      if (noteHasPdf(note))
-        row(PhosphorIcons.file_pdf, 'Ver PDF', _Action.pdf,
-            subtitle: 'Baixar ou compartilhar'),
-      if (noteHasXml(note))
-        row(PhosphorIcons.file_code, 'Baixar XML', _Action.xml),
-      if (code.isNotEmpty)
-        row(PhosphorIcons.copy, 'Copiar código de verificação', _Action.copy),
-      if (status == FiscalDocumentStatus.issued && file.can.manageFinance)
-        row(PhosphorIcons.prohibit, 'Cancelar nota', _Action.cancel,
-            destructive: true),
+          ]),
+        ),
     ]);
   }
 }

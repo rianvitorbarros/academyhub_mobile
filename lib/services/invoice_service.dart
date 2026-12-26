@@ -470,6 +470,36 @@ class InvoiceService {
 
   /// Reenvia a cobrança ao responsável e devolve a mensagem do servidor, que
   /// explica o que falta quando o envio não é possível.
+  /// Respostas mais comuns do reenvio, com o que fazer em cada uma.
+  static const _resendMessages = {
+    'NOTIFICATION_QUEUED': 'Cobrança colocada na fila de envio.',
+    'NOTIFICATION_SENT': 'Cobrança enviada ao responsável.',
+    'ALREADY_QUEUED_OR_SENT_TODAY':
+        'Esta cobrança já foi enviada hoje. Tente de novo amanhã.',
+    'NOTIFICATION_ALREADY_SENT_SUCCESSFULLY': 'Esta cobrança já foi enviada.',
+    'OUTSIDE_NOTIFICATION_WINDOW':
+        'Fora do horário de envio configurado pela escola.',
+    'HOLD_ACTIVE': 'Esta cobrança está bloqueada para envio no momento.',
+    'RECIPIENT_UNRESOLVED':
+        'Falta um responsável financeiro. Defina na aba Resumo.',
+    'RECIPIENT_PHONE_MISSING':
+        'O responsável está sem telefone válido. Corrija na aba Resumo.',
+    'BOLETO_UNAVAILABLE': 'Não enviada: esta cobrança não tem boleto nem Pix. '
+        'Cancele e gere outra.',
+    'NO_CHANNEL_AVAILABLE':
+        'Não há telefone nem e-mail para enviar. Corrija o cadastro do '
+            'responsável.',
+    'WHATSAPP_CHANNEL_DISABLED':
+        'O envio por WhatsApp está desligado nas configurações da escola.',
+    'WHATSAPP_DISCONNECTED':
+        'O WhatsApp da escola está desconectado. Conecte e tente de novo.',
+    'TRANSPORT_NOT_CONFIGURED':
+        'O WhatsApp da escola não está configurado para envio.',
+    'PROVIDER_TEMPORARY_FAILURE':
+        'O envio falhou agora. Tente de novo em alguns minutos.',
+    'INTERNAL_ERROR': 'Não foi possível reenviar a cobrança. Tente de novo.',
+  };
+
   Future<({bool sent, String message})> resendToGuardian({
     required String invoiceId,
     required String token,
@@ -486,8 +516,13 @@ class InvoiceService {
       // Resposta sem JSON: vale a mensagem padrão abaixo.
     }
     final accepted = response.statusCode >= 200 && response.statusCode < 300;
-    final sent = accepted && body['success'] != false;
-    final message = (body['user_message'] ?? body['message'])?.toString();
+    // A API responde 200 também quando não envia; quem diz é o status.
+    final sent = accepted &&
+        body['success'] != false &&
+        !const {'skipped', 'failed', 'paused', 'cancelled'}
+            .contains(body['status']);
+    final message = _resendMessages[body['code']] ??
+        (body['user_message'] ?? body['message'])?.toString();
     return (
       sent: sent,
       message: message == null || message.trim().isEmpty

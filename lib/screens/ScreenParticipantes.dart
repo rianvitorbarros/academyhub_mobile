@@ -454,16 +454,20 @@ class _ScreenparticipantesMobileState extends State<ScreenparticipantesMobile> {
       if (f.order != StudentOrder.newest)
         (f.order.label, f.copyWith(order: StudentOrder.newest)),
     ];
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-      child: Row(children: [
-        for (final (label, without) in chips)
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: _RemovableChip(label, onRemove: () => _applyFilters(without)),
-          ),
-      ]),
+    return SizedBox(
+      width: double.infinity,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+        child: Row(children: [
+          for (final (label, without) in chips)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child:
+                  _RemovableChip(label, onRemove: () => _applyFilters(without)),
+            ),
+        ]),
+      ),
     );
   }
 

@@ -184,11 +184,13 @@ class DataTab extends StatelessWidget {
           openStudentForm(context, file, StudentFormSection.address),
       children: [
         _Facts([
-          _Fact('Telefone', phone, copy: phone, copied: 'Telefone copiado.'),
+          _Fact('Telefone', phone,
+              copy: phone, copied: 'Telefone copiado.', wide: true),
           _Fact('E-mail', student.email,
-              copy: student.email, copied: 'E-mail copiado.'),
+              copy: student.email, copied: 'E-mail copiado.', wide: true),
           _Fact('Endereço',
-              [street, lot].where((part) => part.isNotEmpty).join(' · ')),
+              [street, lot].where((part) => part.isNotEmpty).join(' · '),
+              wide: true),
           _Fact('Bairro', a.neighborhood),
           _Fact(
               'Cidade/UF',
@@ -268,7 +270,7 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
     return AppCard(
-      padding: const EdgeInsets.fromLTRB(16, 6, 6, 16),
+      padding: const EdgeInsets.fromLTRB(16, 6, 14, 16),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Row(children: [
           Expanded(
@@ -290,7 +292,7 @@ class _Section extends StatelessWidget {
               kind: AppButtonKind.text, compact: true, onPressed: onAction),
         ]),
         Padding(
-          padding: const EdgeInsets.only(right: 10),
+          padding: const EdgeInsets.only(right: 2),
           child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: children),
@@ -305,7 +307,11 @@ class _Fact {
   final String? value;
   final String? copy;
   final String? copied;
-  const _Fact(this.label, this.value, {this.copy, this.copied});
+
+  /// Ocupa a linha inteira, para textos que não cabem em meia coluna.
+  final bool wide;
+  const _Fact(this.label, this.value,
+      {this.copy, this.copied, this.wide = false});
 }
 
 /// Rótulo em cima e valor embaixo, em duas colunas.
@@ -320,7 +326,9 @@ class _Facts extends StatelessWidget {
       final width = single ? box.maxWidth : (box.maxWidth - 12) / 2;
       return Wrap(spacing: 12, runSpacing: 14, children: [
         for (final fact in facts)
-          SizedBox(width: width, child: _fact(context, fact)),
+          SizedBox(
+              width: fact.wide ? box.maxWidth : width,
+              child: _fact(context, fact)),
       ]);
     });
   }

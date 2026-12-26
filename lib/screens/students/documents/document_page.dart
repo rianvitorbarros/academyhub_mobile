@@ -81,10 +81,12 @@ class _DocumentPageState extends State<DocumentPage> {
         message: [
           '$_title de ${file.student.fullName} será assinado com o '
               'certificado digital da escola e guardado em Documentos.',
-          if ((owner ?? '').isNotEmpty) 'Certificado: $owner.',
-          if (validUntil != null) 'Válido até ${formatDay(validUntil)}.',
+          [
+            if ((owner ?? '').isNotEmpty) 'Certificado: $owner.',
+            if (validUntil != null) 'Válido até ${formatDay(validUntil)}.',
+          ].join(' '),
           'Os responsáveis só veem depois que você publicar.',
-        ].join('\n\n'),
+        ].where((part) => part.isNotEmpty).join('\n\n'),
         confirm: 'Assinar documento');
     if (!confirmed || !context.mounted) return;
 

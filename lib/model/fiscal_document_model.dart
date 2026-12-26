@@ -240,7 +240,8 @@ class FiscalCheck {
   final String label;
   final String detail;
 
-  const FiscalCheck({required this.level, required this.label, this.detail = ''});
+  const FiscalCheck(
+      {required this.level, required this.label, this.detail = ''});
 
   bool get isError => level == 'error';
   bool get isWarning => level == 'warning';
@@ -371,7 +372,8 @@ class FiscalDraft {
     final json = _map(raw);
     return FiscalDraft(
       invoiceIds: _list(json['invoiceIds']).map((e) => e.toString()).toList(),
-      invoices: _list(json['invoices']).map(FiscalDraftInvoice.fromJson).toList(),
+      invoices:
+          _list(json['invoices']).map(FiscalDraftInvoice.fromJson).toList(),
       competence: json['competence']?.toString() ?? '',
       amountCents: _int(json['amountCents']),
       originalAmountCents: _int(json['originalAmountCents']),
@@ -429,12 +431,14 @@ class FiscalPreview {
       provider: json['provider']?.toString() ?? 'simulated',
       grouping: json['grouping']?.toString() ?? 'per_invoice',
       issuerName: _map(json['issuer'])['legalName']?.toString() ?? '',
-      serviceListItem: _map(json['service'])['serviceListItem']?.toString() ?? '',
+      serviceListItem:
+          _map(json['service'])['serviceListItem']?.toString() ?? '',
       series: _map(json['service'])['series']?.toString() ?? '1',
       taker: json['taker'] is Map ? FiscalTaker.fromJson(json['taker']) : null,
       takerOptions:
           _list(json['takerOptions']).map(FiscalTakerOption.fromJson).toList(),
-      takerIssues: _list(json['takerIssues']).map(FiscalIssue.fromJson).toList(),
+      takerIssues:
+          _list(json['takerIssues']).map(FiscalIssue.fromJson).toList(),
       warnings: _list(json['warnings']).map(FiscalIssue.fromJson).toList(),
       fiscalChecks:
           _list(json['fiscalChecks']).map(FiscalCheck.fromJson).toList(),
@@ -456,7 +460,8 @@ class FiscalEvent {
   final String? actorName;
   final String? message;
 
-  const FiscalEvent({required this.type, this.at, this.actorName, this.message});
+  const FiscalEvent(
+      {required this.type, this.at, this.actorName, this.message});
 
   factory FiscalEvent.fromJson(dynamic raw) {
     final json = _map(raw);
@@ -485,6 +490,9 @@ class FiscalEvent {
 class FiscalDocument {
   final String id;
   final String studentId;
+
+  /// Responsável que consta como tomador.
+  final String? tutorId;
   final String? studentName;
   final List<String> invoiceIds;
   final FiscalDocumentStatus status;
@@ -526,6 +534,7 @@ class FiscalDocument {
     required this.amountCents,
     required this.description,
     this.studentName,
+    this.tutorId,
     this.active = true,
     this.number,
     this.series,
@@ -551,6 +560,9 @@ class FiscalDocument {
 
   bool get isSimulation => provider == 'simulated';
 
+  /// Sem valor fiscal.
+  bool get isTest => isSimulation || environment != 'production';
+
   /// "Mensalidade 11/2026" a partir da competência.
   String get competenceLabel {
     final parts = competence.split('-');
@@ -568,6 +580,7 @@ class FiscalDocument {
       id: (json['id'] ?? json['_id'] ?? '').toString(),
       studentId: _idOf(student),
       studentName: student is Map ? _str(student['fullName']) : null,
+      tutorId: json['tutor'] == null ? null : _idOf(json['tutor']),
       invoiceIds: _list(json['invoices']).map(_idOf).toList(),
       status: _status(json['status']),
       active: json['active'] != false,

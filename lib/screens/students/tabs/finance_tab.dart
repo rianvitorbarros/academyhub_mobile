@@ -119,13 +119,12 @@ class FinanceTab extends StatelessWidget {
     final paid = situation == InvoiceFilter.paid;
     return AppCheckRow(
       title: invoiceTitle(invoice),
-      subtitle: [
-        invoiceDetail(invoice),
-        if (paid && hasValidNote(invoice, file.notes.value)) 'com nota',
-      ].join(' · '),
+      subtitle: invoiceDetail(invoice),
       subtitleColor:
           situation == InvoiceFilter.overdue ? AppColors.of(context).red : null,
       value: file.hideValues ? 'R\$ ••••' : formatCents(invoice.value),
+      valueDetail:
+          paid && hasValidNote(invoice, file.notes.value) ? 'com nota' : null,
       selected: file.selected.contains(invoice.id),
       onTap: paid ? () => file.toggleSelected(invoice.id) : null,
       indent: indent,
@@ -188,7 +187,8 @@ class _Summary extends StatelessWidget {
           label: file.hideValues ? 'Mostrar valores' : 'Ocultar valores',
           onPressed: file.toggleValues),
       const SizedBox(width: 6),
-      AppButton('Nova cobrança',
+      AppButton(
+          MediaQuery.sizeOf(context).width < 390 ? 'Cobrança' : 'Nova cobrança',
           icon: PhosphorIcons.plus,
           kind: AppButtonKind.outlined,
           compact: true,

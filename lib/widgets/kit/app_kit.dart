@@ -42,6 +42,7 @@ class AppColors {
   Color get red => _pick(0xFFB3261E, 0xFFFF8A80);
   Color get redSoft => _pick(0xFFFBE4E2, 0xFF451B18);
   Color get redFill => const Color(0xFFB3261E);
+  Color get switchOff => _pick(0xFFB4BDC6, 0xFF4A5158);
   Color get neutralSoft => _pick(0xFFE9EDF1, 0xFF2C3136);
   Color get skeleton => _pick(0xFFE3E8ED, 0xFF2A2E32);
 
@@ -125,6 +126,7 @@ class AppButton extends StatelessWidget {
     final style = appText(compact ? 14 : 15.5, foreground,
         weight: FontWeight.w600, height: 1.2);
     final button = Semantics(
+      container: true,
       button: true,
       enabled: enabled,
       child: Opacity(
@@ -142,7 +144,11 @@ class AppButton extends StatelessWidget {
               constraints: BoxConstraints(minHeight: compact ? 44 : 50),
               child: Padding(
                 padding: EdgeInsets.symmetric(
-                    horizontal: kind == AppButtonKind.text ? 8 : 16,
+                    horizontal: kind == AppButtonKind.text
+                        ? 2
+                        : compact
+                            ? 12
+                            : 16,
                     vertical: 8),
                 child: Row(
                   mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
@@ -557,6 +563,7 @@ class AppCheckRow extends StatelessWidget {
   final String? subtitle;
   final Color? subtitleColor;
   final String value;
+  final String? valueDetail;
   final bool selected;
   final VoidCallback? onTap;
   final VoidCallback? onOpen;
@@ -570,6 +577,7 @@ class AppCheckRow extends StatelessWidget {
       this.subtitle,
       this.subtitleColor,
       required this.value,
+      this.valueDetail,
       required this.selected,
       required this.onTap,
       this.onOpen,
@@ -578,59 +586,69 @@ class AppCheckRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = AppColors.of(context);
-    return ColoredBox(
-      color: selected ? c.greenTile : Colors.transparent,
-      child: InkWell(
-        onTap: onOpen ?? onTap,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(
-              onTap != null
-                  ? 4
-                  : indent
-                      ? 48
-                      : 16,
-              8,
-              16,
-              8),
-          child: Row(children: [
-            if (onTap != null)
-              Semantics(
-                checked: selected,
-                label: 'Selecionar $title',
-                child: InkResponse(
-                  onTap: onTap,
-                  radius: 24,
-                  child: SizedBox(
-                    width: 44,
-                    height: 44,
-                    child: Icon(
-                        selected
-                            ? PhosphorIcons.check_square_fill
-                            : PhosphorIcons.square,
-                        size: 24,
-                        color: selected ? c.green : c.textSoft),
+    return Semantics(
+      container: true,
+      button: true,
+      child: ColoredBox(
+        color: selected ? c.greenTile : Colors.transparent,
+        child: InkWell(
+          onTap: onOpen ?? onTap,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+                onTap != null
+                    ? 4
+                    : indent
+                        ? 48
+                        : 16,
+                8,
+                16,
+                8),
+            child: Row(children: [
+              if (onTap != null)
+                Semantics(
+                  checked: selected,
+                  label: 'Selecionar $title',
+                  child: InkResponse(
+                    onTap: onTap,
+                    radius: 24,
+                    child: SizedBox(
+                      width: 44,
+                      height: 44,
+                      child: Icon(
+                          selected
+                              ? PhosphorIcons.check_square_fill
+                              : PhosphorIcons.square,
+                          size: 24,
+                          color: selected ? c.green : c.textSoft),
+                    ),
+                  ),
+                ),
+              Expanded(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title,
+                          style:
+                              appText(15.5, c.text, weight: FontWeight.w600)),
+                      if ((subtitle ?? '').isNotEmpty)
+                        Text(subtitle!,
+                            style: appText(13.5, subtitleColor ?? c.textSoft)),
+                    ],
                   ),
                 ),
               ),
-            Expanded(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 44),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title,
-                        style: appText(15.5, c.text, weight: FontWeight.w600)),
-                    if ((subtitle ?? '').isNotEmpty)
-                      Text(subtitle!,
-                          style: appText(13.5, subtitleColor ?? c.textSoft)),
-                  ],
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(value, style: appText(15.5, c.text, weight: FontWeight.w700)),
-          ]),
+              const SizedBox(width: 8),
+              Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                Text(value,
+                    style: appText(15.5, c.text, weight: FontWeight.w700)),
+                if ((valueDetail ?? '').isNotEmpty)
+                  Text(valueDetail!, style: appText(13, c.textSoft)),
+              ]),
+            ]),
+          ),
         ),
       ),
     );
@@ -1161,6 +1179,15 @@ class AppPage extends StatelessWidget {
     final c = AppColors.of(context);
     return Scaffold(
       backgroundColor: c.background,
+      // Aqui os avisos aparecem acima do botão principal, sem cobrir, e a
+      // barra sobe junto com o teclado.
+      bottomNavigationBar: bottom == null
+          ? null
+          : Padding(
+              padding: EdgeInsets.only(
+                  bottom: MediaQuery.viewInsetsOf(context).bottom),
+              child: AppBottomBar(child: bottom!),
+            ),
       body: Column(children: [
         ColoredBox(
           color: c.card,
@@ -1185,7 +1212,7 @@ class AppPage extends StatelessWidget {
                         Semantics(
                           header: true,
                           child: Text(title,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: appTitle(22, c.text)),
                         ),
@@ -1222,7 +1249,6 @@ class AppPage extends StatelessWidget {
                 : body,
           ),
         ),
-        if (bottom != null) AppBottomBar(child: bottom!),
       ]),
     );
   }
@@ -1494,8 +1520,14 @@ class AppSwitch extends StatelessWidget {
             Switch(
                 value: value,
                 onChanged: onChanged,
-                activeThumbColor: Colors.white,
-                activeTrackColor: c.primary),
+                thumbColor: const WidgetStatePropertyAll(Colors.white),
+                trackColor: WidgetStateProperty.resolveWith((states) =>
+                    states.contains(WidgetState.selected)
+                        ? c.primary
+                        : c.switchOff),
+                trackOutlineColor:
+                    const WidgetStatePropertyAll(Colors.transparent),
+                thumbIcon: const WidgetStatePropertyAll(null)),
           ]),
         ),
       ),

@@ -219,6 +219,8 @@ class _InvoiceDetails extends StatelessWidget {
           AppFact('Vencimento', formatDay(invoice.dueDate)),
           if (paid && (invoice.paidAmount ?? invoice.value) != invoice.value)
             AppFact('Valor recebido', formatCents(invoice.paidAmount!)),
+          if (manual?.enabled == true)
+            const AppFact('Registro', 'Baixa manual da escola'),
           if (invoice.description.trim().isNotEmpty)
             AppFact('Descrição', invoice.description),
           if ((manual?.note ?? '').trim().isNotEmpty)

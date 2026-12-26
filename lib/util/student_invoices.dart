@@ -83,7 +83,7 @@ String invoiceMethodLabel(Invoice invoice) {
   final manual = invoice.manualPayment;
   if (manual?.enabled == true) {
     final method = invoiceMethodLabels[manual?.method] ?? '';
-    return method.isEmpty ? 'Baixa manual' : 'Baixa manual ($method)';
+    return method.isEmpty ? 'Baixa manual' : method;
   }
   return invoiceMethodLabels[invoice.paymentMethod] ??
       invoice.paymentMethod ??

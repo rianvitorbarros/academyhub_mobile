@@ -354,7 +354,7 @@ class _DocumentsTabState extends State<DocumentsTab> {
               onTap: () => openDocument(context, _file, type)),
       ]),
       const SizedBox(height: 4),
-      Wrap(children: [
+      Wrap(spacing: 24, children: [
         AppButton('Editar notas e histórico',
             compact: true,
             kind: AppButtonKind.text,

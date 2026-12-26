@@ -263,6 +263,8 @@ class _NotesTabState extends State<NotesTab> {
 
   Widget _row(BuildContext context, FiscalDocument note) {
     final c = AppColors.of(context);
+    // Em tela estreita a etiqueta desce, e "Emitida", que é o normal, some.
+    final narrow = MediaQuery.sizeOf(context).width < 390;
     return InkWell(
       onTap: () => openNote(context, _file, note),
       child: Padding(
@@ -279,10 +281,16 @@ class _NotesTabState extends State<NotesTab> {
                     formatCents(note.amountCents),
                   ].join(' · '),
                   style: appText(13.5, c.textSoft)),
+              if (narrow && note.status != FiscalDocumentStatus.issued)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child:
+                      AppPill(note.status.label, tone: noteTone(note.status)),
+                ),
             ]),
           ),
           const SizedBox(width: 6),
-          AppPill(note.status.label, tone: noteTone(note.status)),
+          if (!narrow) AppPill(note.status.label, tone: noteTone(note.status)),
           if (noteHasPdf(note))
             AppIconButton(PhosphorIcons.download_simple,
                 label: 'Abrir PDF da nota',

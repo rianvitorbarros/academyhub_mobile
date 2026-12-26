@@ -26,6 +26,32 @@ class StudentEditor {
 
   Uri _url(String path) => Uri.parse('${ApiConfig.apiUrl}$path');
 
+  /// Devolve CPF, telefone e nascimento como estavam gravados quando só a
+  /// escrita mudou ("12345678901" e "123.456.789-01"). A API procura o
+  /// responsável pelo texto exato do CPF.
+  static Map<String, dynamic> keepUnchanged(
+      Map<String, dynamic> current, Map<String, dynamic> edits) {
+    String digits(Object? value) =>
+        (value ?? '').toString().replaceAll(RegExp(r'\D'), '');
+    String day(Object? value) {
+      final text = (value ?? '').toString();
+      return text.length < 10 ? text : text.substring(0, 10);
+    }
+
+    return {
+      for (final MapEntry(:key, :value) in edits.entries)
+        key: switch (key) {
+          'cpf' ||
+          'phoneNumber'
+              when digits(value).isNotEmpty &&
+                  digits(value) == digits(current[key]) =>
+            current[key],
+          'birthDate' when day(value) == day(current[key]) => current[key],
+          _ => value,
+        },
+    };
+  }
+
   Future<Map<String, dynamic>> _json(
     Future<http.Response> request,
     String fallback,
@@ -51,11 +77,11 @@ class StudentEditor {
     List<AuthorizedPickup>? authorizedPickups,
   }) async {
     Map<String, dynamic> current = const {};
-    if (address != null || healthInfo != null) {
+    if (address != null || healthInfo != null || fields.isNotEmpty) {
       current = (await load(studentId)).raw;
     }
     return _put(studentId, {
-      ...fields,
+      ...keepUnchanged(current, fields),
       if (address != null) 'address': merge(current['address'], address),
       if (healthInfo != null)
         'healthInfo': merge(current['healthInfo'], healthInfo),
@@ -121,7 +147,7 @@ class StudentEditor {
         ApiClient.put(_url('/tutors/$tutorId'),
             headers: _headers,
             body: jsonEncode({
-              ...fields,
+              ...keepUnchanged(link.tutorInfo.raw, fields),
               'address': merge(link.tutorInfo.raw['address'], address),
             })),
         'Não foi possível salvar o responsável.');
@@ -154,7 +180,7 @@ class StudentEditor {
         for (final link in student.tutors) link.toBackendJson(),
         {
           ...?existing?.toBackendJson(),
-          ...fields,
+          ...keepUnchanged(existing?.raw ?? const {}, fields),
           'address': merge(existing?.raw['address'], address),
           'relationship': relationship,
         },
