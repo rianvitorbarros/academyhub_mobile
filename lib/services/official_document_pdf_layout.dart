@@ -946,7 +946,9 @@ class OfficialDocumentLayout {
         .toList()
       ..sort((a, b) => b.length.compareTo(a.length));
     if (candidates.isEmpty) return [pw.TextSpan(text: text)];
-    final pattern = RegExp(candidates.map(RegExp.escape).join('|'));
+    // A pontuação vai junto com o termo, para não abrir a linha seguinte.
+    final pattern =
+        RegExp('(?:${candidates.map(RegExp.escape).join('|')})[,.;:)]*');
     final spans = <pw.TextSpan>[];
     var cursor = 0;
     for (final match in pattern.allMatches(text)) {

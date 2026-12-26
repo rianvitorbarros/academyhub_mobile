@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:academyhub_mobile/model/model_alunos.dart';
+import 'package:academyhub_mobile/screens/students/flows/health_fields.dart';
 import 'package:academyhub_mobile/screens/students/flows/person_fields.dart';
 import 'package:academyhub_mobile/screens/students/student_file.dart';
 import 'package:academyhub_mobile/services/student_editor.dart';
@@ -41,10 +42,6 @@ class StudentFormPage extends StatefulWidget {
 }
 
 class _StudentFormPageState extends State<StudentFormPage> {
-  static const _races = [
-    'Branca', 'Preta', 'Parda', 'Amarela', 'Indígena', 'Prefiro não dizer', //
-  ];
-
   final _form = GlobalKey<FormState>();
   late final Student _student = widget.file.student;
   bool _busy = false;
@@ -70,59 +67,22 @@ class _StudentFormPageState extends State<StudentFormPage> {
       genderOptions.any((option) => option.value == _student.gender)
           ? _student.gender
           : null;
-  late String? _race = _races.contains(_student.race) ? _student.race : null;
+  late String? _race =
+      raceOptions.contains(_student.race) ? _student.race : null;
   Uint8List? _photo;
 
-  late final _health = [
-    for (final (key, label, hint) in const [
-      (
-        ('hasMedicationAllergy', 'medicationAllergyDetails'),
-        'Alergia a remédio',
-        'Quais remédios e qual reação'
-      ),
-      (
-        ('hasAllergy', 'allergyDetails'),
-        'Alergia a alimento ou outra',
-        'A que é alérgico e o que fazer'
-      ),
-      (
-        ('hasHealthProblem', 'healthProblemDetails'),
-        'Problema de saúde',
-        'Qual e que cuidado a escola precisa ter'
-      ),
-      (
-        ('takesMedication', 'medicationDetails'),
-        'Toma remédio todo dia',
-        'Remédio, dose e horário'
-      ),
-      (
-        ('hasDisability', 'disabilityDetails'),
-        'Deficiência',
-        'Qual e de que apoio precisa'
-      ),
-      (
-        ('hasVisionProblem', 'visionProblemDetails'),
-        'Problema de visão',
-        'Usa óculos? Precisa sentar na frente?'
-      ),
-    ])
-      _HealthItem(key.$1, key.$2, label, hint, _student.healthInfo.toJson()),
-  ];
-  late final _fever =
-      TextEditingController(text: _student.healthInfo.feverMedication);
-  late final _food =
-      TextEditingController(text: _student.healthInfo.foodObservations);
+  late final _health = HealthEditor(_student.healthInfo);
 
   @override
   void dispose() {
     for (final field in [
       _name, _birth, _nationality, _birthPlace, _cpf, _rg, _mother, //
-      _father, _phone, _email, _fever, _food,
-      for (final item in _health) item.details,
+      _father, _phone, _email,
     ]) {
       field.dispose();
     }
     _address.dispose();
+    _health.dispose();
     super.dispose();
   }
 
@@ -173,21 +133,14 @@ class _StudentFormPageState extends State<StudentFormPage> {
               'email': _email.text.trim(),
             },
             address: _address.values),
-        StudentFormSection.health => editor.save(_student.id, healthInfo: {
-            for (final item in _health) ...{
-              item.flag: item.on,
-              item.text: item.on ? item.details.text.trim() : '',
-            },
-            'feverMedication': _fever.text.trim(),
-            'foodObservations': _food.text.trim(),
-          }),
+        StudentFormSection.health =>
+          editor.save(_student.id, healthInfo: _health.values),
       };
 
   Future<void> _save() async {
     setState(() => _tried = true);
     final basic = widget.section == StudentFormSection.basic;
-    if (!_form.currentState!.validate() ||
-        basic && (_gender == null || _race == null)) {
+    if (!validateForm(_form) || basic && (_gender == null || _race == null)) {
       showAppMessage(context, 'Confira os campos marcados.', error: true);
       return;
     }
@@ -221,7 +174,7 @@ class _StudentFormPageState extends State<StudentFormPage> {
               children: switch (widget.section) {
                 StudentFormSection.basic => _basic(),
                 StudentFormSection.address => _contact(),
-                StudentFormSection.health => _healthFields(),
+                StudentFormSection.health => [HealthFields(_health)],
               },
             ),
           ),
@@ -274,7 +227,7 @@ class _StudentFormPageState extends State<StudentFormPage> {
           AppSelect<String>('Raça/Cor *',
               hint: 'Escolher',
               value: _race,
-              options: [for (final race in _races) AppOption(race, race)],
+              options: [for (final race in raceOptions) AppOption(race, race)],
               error: _tried && _race == null ? 'Escolha uma opção.' : null,
               onChanged: (value) => setState(() => _race = value)),
         ),
@@ -317,41 +270,4 @@ class _StudentFormPageState extends State<StudentFormPage> {
             validator: optionalEmail),
         AddressFields(_address),
       ];
-
-  List<Widget> _healthFields() => [
-        for (final item in _health) ...[
-          AppSwitch(item.label,
-              value: item.on,
-              onChanged: (value) => setState(() => item.on = value)),
-          if (item.on)
-            AppField('Detalhes',
-                controller: item.details,
-                hint: item.hint,
-                lines: 2,
-                capitalization: TextCapitalization.sentences),
-        ],
-        const SizedBox(height: 12),
-        AppField('Remédio em caso de febre',
-            controller: _fever,
-            hint: 'Remédio e dose autorizados',
-            capitalization: TextCapitalization.sentences),
-        AppField('Observações sobre alimentação',
-            controller: _food,
-            lines: 2,
-            capitalization: TextCapitalization.sentences),
-      ];
-}
-
-class _HealthItem {
-  final String flag;
-  final String text;
-  final String label;
-  final String hint;
-  final TextEditingController details;
-  bool on;
-
-  _HealthItem(
-      this.flag, this.text, this.label, this.hint, Map<String, dynamic> health)
-      : details = TextEditingController(text: health[text]?.toString() ?? ''),
-        on = health[flag] == true;
 }

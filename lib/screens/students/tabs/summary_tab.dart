@@ -326,11 +326,13 @@ class _Shortcuts extends StatelessWidget {
           : issued == 1
               ? '1 emitida'
               : '$issued emitidas',
-      detail: missing == 0
-          ? 'nenhuma paga sem nota'
-          : missing == 1
-              ? '1 paga sem nota'
-              : '$missing pagas sem nota',
+      detail: file.invoices.value == null
+          ? 'mensalidades não carregadas'
+          : missing == 0
+              ? 'nenhuma paga sem nota'
+              : missing == 1
+                  ? '1 paga sem nota'
+                  : '$missing pagas sem nota',
       icon: rejected > 0 ? PhosphorIcons.warning : PhosphorIcons.receipt,
       tone: rejected > 0 ? AppTone.red : AppTone.green,
       onTap: () => goTo(StudentTab.notes),

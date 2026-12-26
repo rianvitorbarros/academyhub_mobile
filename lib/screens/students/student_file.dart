@@ -149,8 +149,12 @@ class StudentFile extends ChangeNotifier {
   }
 
   Future<void> loadDocuments() async {
-    await documents.loadForStudent(
-        token: token, studentId: studentId, forceRefresh: true);
+    try {
+      await documents.loadForStudent(
+          token: token, studentId: studentId, forceRefresh: true);
+    } catch (_) {
+      // A mensagem fica em [documentsError] e a ficha mostra "Tentar de novo".
+    }
     _documentsLoaded = true;
     _changed();
   }

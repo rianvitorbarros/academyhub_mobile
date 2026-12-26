@@ -1,9 +1,10 @@
 import 'dart:async';
 
+import 'package:academyhub_mobile/model/model_alunos.dart';
 import 'package:academyhub_mobile/model/registration_request_model.dart';
 import 'package:academyhub_mobile/providers/auth_provider.dart';
 import 'package:academyhub_mobile/providers/school_provider.dart';
-import 'package:academyhub_mobile/screens/ScreenCadastroAluno.dart';
+import 'package:academyhub_mobile/screens/students/flows/new_student_page.dart';
 import 'package:academyhub_mobile/screens/students/registration_requests.dart';
 import 'package:academyhub_mobile/screens/students/student_actions.dart';
 import 'package:academyhub_mobile/screens/students/student_directory.dart';
@@ -161,11 +162,18 @@ class _ScreenparticipantesMobileState extends State<ScreenparticipantesMobile> {
     showAppMessage(context, 'Link de matrícula copiado.');
   }
 
-  void _addStudent() => showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => CadastroAlunoDialog(onSaveSuccess: _load),
-      );
+  Future<void> _addStudent() async {
+    final token = context.read<AuthProvider>().token;
+    if (token == null) return;
+    final student =
+        await openAppPage<Student>(context, NewStudentPage(token: token));
+    if (student == null || !mounted) return;
+    await _load();
+    if (mounted) {
+      showAppMessage(
+          context, 'Aluno cadastrado. Falta matricular em uma turma.');
+    }
+  }
 
   Future<void> _openFilters() async {
     final picked = await showStudentFilters(
@@ -267,6 +275,7 @@ class _ScreenparticipantesMobileState extends State<ScreenparticipantesMobile> {
           const SizedBox(width: 4),
           Tooltip(
             message: 'Cadastrar aluno',
+            excludeFromSemantics: true,
             child: Semantics(
               button: true,
               label: 'Cadastrar aluno',

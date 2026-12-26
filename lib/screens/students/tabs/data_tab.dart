@@ -394,7 +394,7 @@ class _PickupPageState extends State<_PickupPage> {
   }
 
   void _save() {
-    if (!_form.currentState!.validate()) return;
+    if (!validateForm(_form)) return;
     Navigator.of(context).pop(AuthorizedPickup(
       fullName: _name.text.trim(),
       relationship: _relationship.text.trim(),

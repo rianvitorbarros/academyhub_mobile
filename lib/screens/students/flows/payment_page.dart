@@ -31,7 +31,7 @@ class _PaymentPageState extends State<PaymentPage> {
   }
 
   Future<void> _save() async {
-    if (_saving || !_form.currentState!.validate()) return;
+    if (_saving || !validateForm(_form)) return;
     final cents = _payment.cents!;
     final confirmed = await confirmAction(context,
         title: 'Registrar pagamento?',

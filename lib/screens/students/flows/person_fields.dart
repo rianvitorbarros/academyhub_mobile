@@ -9,6 +9,14 @@ const genderOptions = [
   AppOption('Outro', 'Outro'),
 ];
 
+const raceOptions = [
+  'Branca', 'Preta', 'Parda', 'Amarela', 'Indígena', 'Prefiro não dizer', //
+];
+
+const guardianRelationships = [
+  'Mãe', 'Pai', 'Avó/Avô', 'Tio/Tia', 'Cônjuge', 'Outro', //
+];
+
 String? requiredText(String text) =>
     text.trim().isEmpty ? 'Preencha este campo.' : null;
 

@@ -70,7 +70,7 @@ class _ManualMonthPageState extends State<ManualMonthPage> {
   }
 
   void _save() {
-    if (!_form.currentState!.validate() || _problem != null) return;
+    if (!validateForm(_form) || _problem != null) return;
     Navigator.of(context).pop(FiscalManualItem(
       competence: _key,
       category: _category,

@@ -6,6 +6,7 @@ import 'package:academyhub_mobile/config/api_config.dart';
 import 'package:academyhub_mobile/model/model_alunos.dart';
 import 'package:academyhub_mobile/model/tutor_model.dart';
 import 'package:academyhub_mobile/util/api_error.dart';
+import 'package:academyhub_mobile/util/br_format.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -110,6 +111,29 @@ class StudentEditor {
     return Student.fromJson(await _json(
         request.send().then(http.Response.fromStream),
         'Não foi possível salvar a foto.'));
+  }
+
+  /// Cadastra o aluno com os responsáveis. A turma é escolhida depois.
+  Future<Student> create(Map<String, dynamic> student) async {
+    final request = http.MultipartRequest('POST', _url('/students'))
+      ..headers['Authorization'] = 'Bearer $token'
+      ..fields.addAll({
+        for (final MapEntry(:key, :value) in student.entries)
+          if (value != null)
+            key: value is Map || value is List
+                ? jsonEncode(value)
+                : value.toString(),
+      });
+    return Student.fromJson(await _json(
+        request.send().then(http.Response.fromStream),
+        'Não foi possível cadastrar o aluno.'));
+  }
+
+  /// Procura pelo CPF com e sem pontos: cadastros antigos guardam só números.
+  Future<Tutor?> searchTutor(String cpf) async {
+    final digits = cpf.replaceAll(RegExp(r'\D'), '');
+    return await findTutorByCpf(formatCpf(digits)) ??
+        await findTutorByCpf(digits);
   }
 
   /// Responsável já cadastrado na escola com este CPF; nulo se não houver.

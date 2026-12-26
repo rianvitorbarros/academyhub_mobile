@@ -1,6 +1,7 @@
 import 'package:academyhub_mobile/model/registration_request_model.dart';
 import 'package:academyhub_mobile/providers/auth_provider.dart';
 import 'package:academyhub_mobile/services/registration_request_service.dart';
+import 'package:academyhub_mobile/util/br_format.dart';
 import 'package:academyhub_mobile/widgets/kit/app_kit.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -107,7 +108,7 @@ class _RegistrationRequestPageState extends State<RegistrationRequestPage> {
       body: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         _section('Dados do aluno', {
           'Nascimento': _date(student['birthDate']),
-          'CPF': student['cpf'],
+          'CPF': formatCpf(student['cpf']?.toString()),
           'RG': student['rg'],
           'Gênero': student['gender'],
           'Nacionalidade': student['nationality'],
@@ -124,7 +125,7 @@ class _RegistrationRequestPageState extends State<RegistrationRequestPage> {
           _section('Responsável', {
             'Nome': tutor['fullName'],
             'Parentesco': tutor['relationship'],
-            'CPF': tutor['cpf'],
+            'CPF': formatCpf(tutor['cpf']?.toString()),
             'Celular': tutor['phoneNumber'],
             'E-mail': tutor['email'],
           }),

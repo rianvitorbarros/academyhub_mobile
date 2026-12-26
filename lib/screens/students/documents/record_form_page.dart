@@ -276,7 +276,7 @@ class _RecordFormPageState extends State<RecordFormPage> {
   Future<void> _save() async {
     if (_saving) return;
     final moved = _result == 'Transferido';
-    if (!_form.currentState!.validate() ||
+    if (!validateForm(_form) ||
         _level == null ||
         moved && _transferDate == null) {
       setState(() => _tried = true);

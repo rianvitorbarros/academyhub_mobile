@@ -196,7 +196,7 @@ class _ChargePageState extends State<ChargePage> {
       .join(', ');
 
   void _review() {
-    final valid = _form.currentState!.validate();
+    final valid = validateForm(_form);
     String? monthError;
     if (_months.isEmpty) {
       monthError = _received

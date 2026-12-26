@@ -918,7 +918,7 @@ class _IssueNotePageState extends State<IssueNotePage> {
                                           style: appText(15, c.text,
                                               weight: FontWeight.w600)),
                                       if (check.detail.isNotEmpty)
-                                        Text(check.detail,
+                                        Text(_capital(check.detail),
                                             style: appText(14, c.textSoft)),
                                     ],
                                   ),
@@ -1005,3 +1005,6 @@ class _GroupingOption extends StatelessWidget {
     );
   }
 }
+
+String _capital(String text) =>
+    text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);

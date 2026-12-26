@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:academyhub_mobile/util/api_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -852,7 +854,29 @@ class AppSkeletonList extends StatelessWidget {
         child: Column(children: [
           for (var i = 0; i < count; i++) ...[
             if (i > 0) const SizedBox(height: 10),
-            AppSkeleton(width: double.infinity, height: height, radius: 16),
+            AppCard(
+              child: SizedBox(
+                height: max(0, height - 32),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (final (width, bar) in [
+                      (.45, 14.0),
+                      (.7, 11.0),
+                      if (height > 100) (.55, 11.0),
+                    ])
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: FractionallySizedBox(
+                            alignment: Alignment.centerLeft,
+                            widthFactor: width,
+                            child: AppSkeleton(height: bar)),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ]),
       );
@@ -1256,6 +1280,25 @@ class AppPage extends StatelessWidget {
 
 // ----------------------------------------------------------------- campos
 
+/// Confere o formulário e leva até o primeiro campo com problema.
+bool validateForm(GlobalKey<FormState> form) {
+  final invalid = form.currentState!.validateGranularly().toList();
+  if (invalid.isEmpty) return true;
+  double top(FormFieldState<Object?> field) {
+    final box = field.context.findRenderObject();
+    return box is RenderBox && box.hasSize
+        ? box.localToGlobal(Offset.zero).dy
+        : double.infinity;
+  }
+
+  invalid.sort((a, b) => top(a).compareTo(top(b)));
+  Scrollable.ensureVisible(invalid.first.context,
+      alignment: .2,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic);
+  return false;
+}
+
 InputDecoration appInput(BuildContext context,
     {String? hint, String? prefix, Widget? suffix, bool enabled = true}) {
   final c = AppColors.of(context);
@@ -1289,7 +1332,9 @@ class AppLabeled extends StatelessWidget {
   final String label;
   final Widget child;
   final String? help;
-  const AppLabeled(this.label, {super.key, required this.child, this.help});
+  final String? error;
+  const AppLabeled(this.label,
+      {super.key, required this.child, this.help, this.error});
 
   @override
   Widget build(BuildContext context) {
@@ -1300,9 +1345,10 @@ class AppLabeled extends StatelessWidget {
         Text(label, style: appText(14, c.text, weight: FontWeight.w600)),
         const SizedBox(height: 6),
         child,
-        if ((help ?? '').isNotEmpty) ...[
+        if ((error ?? help ?? '').isNotEmpty) ...[
           const SizedBox(height: 5),
-          Text(help!, style: appText(12.5, c.textSoft)),
+          Text(error ?? help!,
+              style: appText(12.5, error == null ? c.textSoft : c.red)),
         ],
       ]),
     );

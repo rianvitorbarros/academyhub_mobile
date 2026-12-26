@@ -197,6 +197,20 @@ class OfficialDocumentsProvider with ChangeNotifier {
     }
   }
 
+  bool _disposed = false;
+
+  /// A tela pode fechar antes de a API responder.
+  @override
+  void notifyListeners() {
+    if (!_disposed) super.notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   Future<void> loadForStudent({
     required String token,
     required String studentId,

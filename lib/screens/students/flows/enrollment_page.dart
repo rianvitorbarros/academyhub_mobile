@@ -90,7 +90,7 @@ class _EnrollmentPageState extends State<EnrollmentPage> {
       showAppMessage(context, 'Escolha uma turma.', error: true);
       return;
     }
-    if (!_changing && !_form.currentState!.validate()) return;
+    if (!_changing && !validateForm(_form)) return;
     setState(() => _saving = true);
     final token = context.read<AuthProvider>().token!;
     final service = EnrollmentService();

@@ -30,10 +30,6 @@ class GuardianFormPage extends StatefulWidget {
 }
 
 class _GuardianFormPageState extends State<GuardianFormPage> {
-  static const _relationships = [
-    'Mãe', 'Pai', 'Avó/Avô', 'Tio/Tia', 'Cônjuge', 'Outro', //
-  ];
-
   final _form = GlobalKey<FormState>();
   final _cpfForm = GlobalKey<FormState>();
   final _cpf = TextEditingController();
@@ -66,7 +62,7 @@ class _GuardianFormPageState extends State<GuardianFormPage> {
       _fill(tutor);
       final relationship = widget.link!.relationship;
       _relationship =
-          _relationships.contains(relationship) ? relationship : null;
+          guardianRelationships.contains(relationship) ? relationship : null;
     }
   }
 
@@ -97,7 +93,7 @@ class _GuardianFormPageState extends State<GuardianFormPage> {
   }
 
   Future<void> _search() async {
-    if (!_cpfForm.currentState!.validate()) return;
+    if (!validateForm(_cpfForm)) return;
     if (_cpf.text.trim().isEmpty) {
       setState(() => _asking = false);
       return;
@@ -105,10 +101,7 @@ class _GuardianFormPageState extends State<GuardianFormPage> {
     setState(() => _busy = true);
     final editor = StudentEditor(widget.file.token);
     try {
-      // Cadastros antigos guardam o CPF sem pontos.
-      final digits = _cpf.text.replaceAll(RegExp(r'\D'), '');
-      final found = await editor.findTutorByCpf(formatCpf(digits)) ??
-          await editor.findTutorByCpf(digits);
+      final found = await editor.searchTutor(_cpf.text);
       if (!mounted) return;
       if (found != null &&
           widget.file.student.tutors
@@ -137,9 +130,7 @@ class _GuardianFormPageState extends State<GuardianFormPage> {
 
   Future<void> _save() async {
     setState(() => _tried = true);
-    if (!_form.currentState!.validate() ||
-        _gender == null ||
-        _relationship == null) {
+    if (!validateForm(_form) || _gender == null || _relationship == null) {
       showAppMessage(context, 'Confira os campos marcados.', error: true);
       return;
     }
@@ -224,9 +215,9 @@ class _GuardianFormPageState extends State<GuardianFormPage> {
           ),
         AppLabeled(
           'Parentesco *',
-          help: _tried && _relationship == null ? 'Escolha uma opção.' : null,
+          error: _tried && _relationship == null ? 'Escolha uma opção.' : null,
           child: AppChoice<String>(
-            options: [for (final item in _relationships) (item, item)],
+            options: [for (final item in guardianRelationships) (item, item)],
             value: _relationship,
             onChanged: (value) => setState(() => _relationship = value),
           ),
