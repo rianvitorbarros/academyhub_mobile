@@ -1,6 +1,7 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:academyhub_mobile/widgets/kit/collapsing_menu.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_phosphor_icons/flutter_phosphor_icons.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -36,6 +37,10 @@ class CustomSpeedDialMenu extends StatefulWidget {
   final bool isStudent;
   final bool isGuardian;
 
+  /// Recolhe a barra e o botão central quando a tela pede. Nulo: sempre
+  /// visível.
+  final CollapsingMenuController? visibility;
+
   const CustomSpeedDialMenu({
     super.key,
     required this.currentIndex,
@@ -55,6 +60,7 @@ class CustomSpeedDialMenu extends StatefulWidget {
     this.isProfessor = false,
     this.isStudent = false,
     this.isGuardian = false,
+    this.visibility,
   });
 
   @override
@@ -255,6 +261,9 @@ class _CustomSpeedDialMenuState extends State<CustomSpeedDialMenu>
     final double barHeight = 80.h;
     final double fabBottomMargin = 25.h;
     final double fabSize = 65.w;
+    // Tira da tela a barra, o botão central e as sombras.
+    final double hideDistance =
+        math.max(barHeight, fabBottomMargin + fabSize) + 30;
 
     final Size screenSize = MediaQuery.of(context).size;
     final double centerX = screenSize.width / 2;
@@ -315,73 +324,80 @@ class _CustomSpeedDialMenuState extends State<CustomSpeedDialMenu>
             bottom: 0,
             left: 0,
             right: 0,
-            child: Container(
-              height: barHeight,
-              decoration: BoxDecoration(
-                color: kBarColor,
-                borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(25.r),
-                  topRight: Radius.circular(25.r),
+            child: CollapsingMenuSlide(
+              controller: widget.visibility,
+              pinned: _isOpen,
+              distance: hideDistance,
+              child: Container(
+                height: barHeight,
+                decoration: BoxDecoration(
+                  color: kBarColor,
+                  borderRadius: BorderRadius.only(
+                    topLeft: Radius.circular(25.r),
+                    topRight: Radius.circular(25.r),
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.08),
+                      blurRadius: 20,
+                      offset: const Offset(0, -5),
+                    ),
+                  ],
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.08),
-                    blurRadius: 20,
-                    offset: const Offset(0, -5),
-                  ),
-                ],
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _buildTabItem(
-                    0,
-                    PhosphorIcons.house_fill,
-                    'Início',
-                    isDark,
-                  ),
-                  _buildTabItem(
-                    1,
-                    widget.isGuardian
-                        ? PhosphorIcons.book_open_fill
-                        : widget.isStudent
-                            ? PhosphorIcons.book_open_fill
-                            : (widget.isProfessor
-                                ? PhosphorIcons.student_fill
-                                : PhosphorIcons.users_three_fill),
-                    widget.isGuardian
-                        ? 'Acompanhar'
-                        : widget.isStudent
-                            ? 'Provas'
-                            : (widget.isProfessor ? 'Alunos' : 'Participantes'),
-                    isDark,
-                  ),
-                  SizedBox(width: 60.w),
-                  _buildTabItem(
-                    2,
-                    widget.isGuardian
-                        ? PhosphorIcons.money_fill
-                        : widget.isStudent
-                            ? PhosphorIcons.receipt_fill
-                            : (widget.isProfessor
-                                ? PhosphorIcons.chalkboard_teacher_fill
-                                : PhosphorIcons.money_fill),
-                    widget.isGuardian
-                        ? 'Financeiro'
-                        : widget.isStudent
-                            ? 'Mensalidades'
-                            : (widget.isProfessor ? 'Turmas' : 'Financeiro'),
-                    isDark,
-                  ),
-                  _buildTabItem(
-                    3,
-                    widget.isGuardian
-                        ? PhosphorIcons.user_circle_fill
-                        : PhosphorIcons.gear_fill,
-                    widget.isGuardian ? 'Conta' : 'Mais',
-                    isDark,
-                  ),
-                ],
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceAround,
+                  children: [
+                    _buildTabItem(
+                      0,
+                      PhosphorIcons.house_fill,
+                      'Início',
+                      isDark,
+                    ),
+                    _buildTabItem(
+                      1,
+                      widget.isGuardian
+                          ? PhosphorIcons.book_open_fill
+                          : widget.isStudent
+                              ? PhosphorIcons.book_open_fill
+                              : (widget.isProfessor
+                                  ? PhosphorIcons.student_fill
+                                  : PhosphorIcons.users_three_fill),
+                      widget.isGuardian
+                          ? 'Acompanhar'
+                          : widget.isStudent
+                              ? 'Provas'
+                              : (widget.isProfessor
+                                  ? 'Alunos'
+                                  : 'Participantes'),
+                      isDark,
+                    ),
+                    SizedBox(width: 60.w),
+                    _buildTabItem(
+                      2,
+                      widget.isGuardian
+                          ? PhosphorIcons.money_fill
+                          : widget.isStudent
+                              ? PhosphorIcons.receipt_fill
+                              : (widget.isProfessor
+                                  ? PhosphorIcons.chalkboard_teacher_fill
+                                  : PhosphorIcons.money_fill),
+                      widget.isGuardian
+                          ? 'Financeiro'
+                          : widget.isStudent
+                              ? 'Mensalidades'
+                              : (widget.isProfessor ? 'Turmas' : 'Financeiro'),
+                      isDark,
+                    ),
+                    _buildTabItem(
+                      3,
+                      widget.isGuardian
+                          ? PhosphorIcons.user_circle_fill
+                          : PhosphorIcons.gear_fill,
+                      widget.isGuardian ? 'Conta' : 'Mais',
+                      isDark,
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
@@ -389,30 +405,35 @@ class _CustomSpeedDialMenuState extends State<CustomSpeedDialMenu>
           // FAB Central (Botão X)
           Positioned(
             bottom: fabBottomMargin,
-            child: GestureDetector(
-              onTap: _toggleMenu,
-              child: RotationTransition(
-                turns: _rotateAnimation,
-                child: Container(
-                  width: fabSize,
-                  height: fabSize,
-                  decoration: BoxDecoration(
-                    color: _isOpen ? Colors.white : kPrimaryGreen,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: kPrimaryGreen.withValues(alpha: 0.4),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    _isOpen
-                        ? PhosphorIcons.x_bold
-                        : PhosphorIcons.squares_four_bold,
-                    color: _isOpen ? Colors.black : Colors.white,
-                    size: 32.sp,
+            child: CollapsingMenuSlide(
+              controller: widget.visibility,
+              pinned: _isOpen,
+              distance: hideDistance,
+              child: GestureDetector(
+                onTap: _toggleMenu,
+                child: RotationTransition(
+                  turns: _rotateAnimation,
+                  child: Container(
+                    width: fabSize,
+                    height: fabSize,
+                    decoration: BoxDecoration(
+                      color: _isOpen ? Colors.white : kPrimaryGreen,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: kPrimaryGreen.withValues(alpha: 0.4),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      _isOpen
+                          ? PhosphorIcons.x_bold
+                          : PhosphorIcons.squares_four_bold,
+                      color: _isOpen ? Colors.black : Colors.white,
+                      size: 32.sp,
+                    ),
                   ),
                 ),
               ),
