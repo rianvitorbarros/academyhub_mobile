@@ -88,7 +88,8 @@ class _TabPanelsState extends State<TabPanels>
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onHorizontalDragStart: (details) {
+      // Onde o dedo encostou, e não onde o arrasto foi reconhecido.
+      onHorizontalDragDown: (details) {
         final x = details.globalPosition.dx;
         final width = MediaQuery.sizeOf(context).width;
         _dragging = x > TabMotion.backGestureEdge &&
