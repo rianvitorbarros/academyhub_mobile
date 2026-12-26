@@ -29,6 +29,7 @@ import 'package:academyhub_mobile/screens/staff_management_screen.dart';
 // --- IMPORTS DE SERVIÇOS E WIDGETS ---
 import 'package:academyhub_mobile/services/websocket.dart';
 import 'package:academyhub_mobile/widgets/custom_bottom_menu.dart';
+import 'package:academyhub_mobile/widgets/kit/collapsing_menu.dart';
 import 'package:academyhub_mobile/widgets/whatsapp_connection_dialog.dart';
 import 'package:academyhub_mobile/widgets/staff_form_dialog.dart';
 
@@ -51,6 +52,9 @@ class _StaffDashboardViewState extends State<StaffDashboardView> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   int _currentIndex = 0;
+
+  /// Recolhe o menu inferior enquanto se lê a lista de alunos.
+  final _menu = CollapsingMenuController();
 
   // --- NAVEGAÇÃO INTERNA DE CHAMADA ---
   String? _selectedClassId;
@@ -92,16 +96,19 @@ class _StaffDashboardViewState extends State<StaffDashboardView> {
 
   // --- NAVEGAÇÃO PRINCIPAL ---
   void _onTabTapped(int index) {
+    _menu.show();
     setState(() => _currentIndex = index);
   }
 
   // Vai para a tela de Equipe (Staff)
   void _navigateToStaffScreen() {
+    _menu.show();
     setState(() => _currentIndex = 4);
   }
 
   // Vai para a tela de Seleção de Turma (Início do Fluxo de Chamada)
   void _navigateToAttendance() {
+    _menu.show();
     setState(() => _currentIndex = 5);
   }
 
@@ -171,6 +178,7 @@ class _StaffDashboardViewState extends State<StaffDashboardView> {
     // Importante: Remover o listener para não causar memory leak
     widget.webSocketService.connectionStatus
         .removeListener(_updateSocketStatus);
+    _menu.dispose();
     super.dispose();
   }
 
@@ -380,7 +388,7 @@ class _StaffDashboardViewState extends State<StaffDashboardView> {
               index: _currentIndex,
               children: [
                 _buildHomePage(), // 0
-                const ScreenparticipantesMobile(), // 1
+                ScreenparticipantesMobile(menu: _menu), // 1
                 ChangeNotifierProvider(
                     create: (_) => PrivacyProvider(),
                     child: ScreenFinanceiro()), // 2
@@ -412,6 +420,7 @@ class _StaffDashboardViewState extends State<StaffDashboardView> {
               currentIndex: _currentIndex,
               onTabSelected: _onTabTapped,
               onNavigateToStaff: _navigateToStaffScreen,
+              visibility: _menu,
             ),
           ),
         ],

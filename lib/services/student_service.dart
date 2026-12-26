@@ -5,7 +5,9 @@ import 'package:academyhub_mobile/model/model_alunos.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
+import '../config/api_client.dart';
 import '../config/api_config.dart';
+import '../util/api_error.dart';
 
 class StudentService {
   Map<String, String> _getHeaders(String? token) {
@@ -229,25 +231,22 @@ class StudentService {
   Future<List<AcademicRecord>> addHistoryRecord(
       String? token, String studentId, AcademicRecord recordData) async {
     final url = Uri.parse('${ApiConfig.apiUrl}/students/$studentId/history');
-    try {
-      final response = await http.post(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: json.encode(recordData.toJson()),
-      );
-      final responseBody = utf8.decode(response.bodyBytes);
-      if (response.statusCode == 201) {
-        Iterable list = json.decode(responseBody);
-        return List<AcademicRecord>.from(
-            list.map((x) => AcademicRecord.fromJson(x)));
-      } else {
-        throw Exception('Falha ao adicionar registro: $responseBody');
-      }
-    } catch (e) {
-      throw Exception(e.toString());
+    final response = await ApiClient.post(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: json.encode(recordData.toJson()),
+    );
+    final responseBody = utf8.decode(response.bodyBytes);
+    if (response.statusCode == 201) {
+      Iterable list = json.decode(responseBody);
+      return List<AcademicRecord>.from(
+          list.map((x) => AcademicRecord.fromJson(x)));
+    } else {
+      throw ApiFailure.fromResponse(
+          response, 'Não foi possível adicionar o registro do histórico.');
     }
   }
 
@@ -256,25 +255,22 @@ class StudentService {
       String studentId, String recordId, AcademicRecord recordData) async {
     final url =
         Uri.parse('${ApiConfig.apiUrl}/students/$studentId/history/$recordId');
-    try {
-      final response = await http.put(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-        body: json.encode(recordData.toJson()),
-      );
-      final responseBody = utf8.decode(response.bodyBytes);
-      if (response.statusCode == 200) {
-        Iterable list = json.decode(responseBody);
-        return List<AcademicRecord>.from(
-            list.map((x) => AcademicRecord.fromJson(x)));
-      } else {
-        throw Exception('Falha ao atualizar registro: $responseBody');
-      }
-    } catch (e) {
-      throw Exception(e.toString());
+    final response = await ApiClient.put(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+      body: json.encode(recordData.toJson()),
+    );
+    final responseBody = utf8.decode(response.bodyBytes);
+    if (response.statusCode == 200) {
+      Iterable list = json.decode(responseBody);
+      return List<AcademicRecord>.from(
+          list.map((x) => AcademicRecord.fromJson(x)));
+    } else {
+      throw ApiFailure.fromResponse(
+          response, 'Não foi possível atualizar o registro do histórico.');
     }
   }
 
@@ -283,24 +279,21 @@ class StudentService {
       String? token, String studentId, String recordId) async {
     final url =
         Uri.parse('${ApiConfig.apiUrl}/students/$studentId/history/$recordId');
-    try {
-      final response = await http.delete(
-        url,
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $token',
-        },
-      );
-      final responseBody = utf8.decode(response.bodyBytes);
-      if (response.statusCode == 200) {
-        Iterable list = json.decode(responseBody);
-        return List<AcademicRecord>.from(
-            list.map((x) => AcademicRecord.fromJson(x)));
-      } else {
-        throw Exception('Falha ao deletar registro: $responseBody');
-      }
-    } catch (e) {
-      throw Exception(e.toString());
+    final response = await ApiClient.delete(
+      url,
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $token',
+      },
+    );
+    final responseBody = utf8.decode(response.bodyBytes);
+    if (response.statusCode == 200) {
+      Iterable list = json.decode(responseBody);
+      return List<AcademicRecord>.from(
+          list.map((x) => AcademicRecord.fromJson(x)));
+    } else {
+      throw ApiFailure.fromResponse(
+          response, 'Não foi possível excluir o registro do histórico.');
     }
   }
 }

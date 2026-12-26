@@ -22,6 +22,11 @@ class Enrollment {
   final String status;
   final String? schoolId;
 
+  /// Falso quando a API não informou uma data válida.
+  final bool hasEnrollmentDate;
+  DateTime? get enrollmentDateOrNull =>
+      hasEnrollmentDate ? enrollmentDate : null;
+
   Enrollment({
     required this.id,
     required this.student,
@@ -31,6 +36,7 @@ class Enrollment {
     required this.agreedFee,
     required this.status,
     this.schoolId,
+    this.hasEnrollmentDate = true,
   });
 
   factory Enrollment.fromJson(Map<String, dynamic> json) {
@@ -48,6 +54,8 @@ class Enrollment {
           DateTime.tryParse(json['enrollmentDate'] ?? '') ?? DateTime.now(),
       agreedFee: (json['agreedFee'] as num?)?.toDouble() ?? 0.0,
       status: json['status'] ?? 'Ativa',
+      hasEnrollmentDate:
+          DateTime.tryParse(json['enrollmentDate']?.toString() ?? '') != null,
     );
   }
 
@@ -81,6 +89,7 @@ class Enrollment {
       agreedFee: agreedFee ?? this.agreedFee,
       status: status ?? this.status,
       schoolId: schoolId ?? this.schoolId,
+      hasEnrollmentDate: enrollmentDate != null || hasEnrollmentDate,
     );
   }
 }

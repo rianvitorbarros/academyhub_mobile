@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../config/api_client.dart';
 import '../config/api_config.dart';
 import '../model/attendance_model.dart';
+import '../model/student_attendance_report_model.dart';
+import '../util/api_error.dart';
 import 'offline_attendance_store.dart';
 
 class AttendanceConflictException implements Exception {
@@ -28,6 +30,24 @@ class AttendanceService {
         'Content-Type': 'application/json',
         'Authorization': 'Bearer $token',
       };
+
+  /// Frequência de um aluno na turma, com o resumo do período.
+  Future<StudentAttendanceHistoryReport> getStudentHistoryReport({
+    required String classId,
+    required String studentId,
+  }) async {
+    final response = await ApiClient.get(
+      Uri.parse('${ApiConfig.apiUrl}/attendance/classes/$classId'
+          '/students/$studentId/history'),
+      headers: _headers(await _getToken()),
+    );
+    if (response.statusCode != 200) {
+      throw ApiFailure.fromResponse(
+          response, 'Não foi possível carregar a frequência do aluno.');
+    }
+    return StudentAttendanceHistoryReport.fromJson(Map<String, dynamic>.from(
+        jsonDecode(utf8.decode(response.bodyBytes)) as Map));
+  }
 
   Future<List<AttendanceSheet>> getClassHistory(String classId) async {
     final token = await _getToken();

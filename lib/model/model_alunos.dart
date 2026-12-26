@@ -27,10 +27,15 @@ class Student {
   final HealthInfo healthInfo;
   final List<AuthorizedPickup> authorizedPickups;
   final String nationality;
+
+  /// Município/UF de nascimento informado para os documentos escolares.
+  final String? birthPlace;
   final String? phoneNumber;
   final String? email;
   final String? rg;
   final String? cpf;
+  final String? motherName;
+  final String? fatherName;
   final Address address;
 
   // Lista de tutores
@@ -47,6 +52,35 @@ class Student {
   final DateTime updatedAt;
   final String schoolId;
 
+  /// Falsos quando a API não informou uma data válida e o campo é só um
+  /// preenchimento: a tela não pode mostrar idade 0 nem um cadastro de hoje.
+  final bool hasBirthDate;
+  final bool hasCreatedAt;
+  DateTime? get birthDateOrNull => hasBirthDate ? birthDate : null;
+  DateTime? get createdAtOrNull => hasCreatedAt ? createdAt : null;
+
+  /// O que a API devolveu, para não perder campos que o app não edita.
+  final Map<String, dynamic> raw;
+
+  String get resolvedMotherName =>
+      _resolvedParentName(motherName, const {'mãe', 'mae'});
+
+  String get resolvedFatherName =>
+      _resolvedParentName(fatherName, const {'pai'});
+
+  String _resolvedParentName(String? directValue, Set<String> relationships) {
+    final direct = directValue?.trim() ?? '';
+    if (direct.isNotEmpty) return direct;
+    for (final link in tutors) {
+      final relationship = link.relationship.trim().toLowerCase();
+      if (relationships.contains(relationship)) {
+        final name = link.tutorInfo.fullName.trim();
+        if (name.isNotEmpty) return name;
+      }
+    }
+    return '';
+  }
+
   Student({
     required this.id,
     this.enrollmentNumber,
@@ -56,6 +90,7 @@ class Student {
     required this.birthDate,
     required this.gender,
     required this.nationality,
+    this.birthPlace,
     this.race,
     required this.healthInfo,
     required this.authorizedPickups,
@@ -63,6 +98,8 @@ class Student {
     this.email,
     this.rg,
     this.cpf,
+    this.motherName,
+    this.fatherName,
     required this.address,
     required this.tutors,
     required this.financialResp,
@@ -72,6 +109,9 @@ class Student {
     required this.createdAt,
     required this.updatedAt,
     required this.schoolId,
+    this.hasBirthDate = true,
+    this.hasCreatedAt = true,
+    this.raw = const {},
   });
 
   factory Student.fromJson(Map<String, dynamic> json) {
@@ -95,6 +135,12 @@ class Student {
 
       gender: json["gender"] ?? "Não informado",
       nationality: json["nationality"] ?? "Brasileira",
+      birthPlace: _firstNonEmpty([
+        json["birthPlace"],
+        json["birth_place"],
+        json["placeOfBirth"],
+        json["naturalidade"],
+      ]),
       race: json["race"],
 
       // Garante que HealthInfo nunca seja null
@@ -109,6 +155,14 @@ class Student {
       email: json["email"],
       rg: json["rg"],
       cpf: json["cpf"],
+      motherName: _firstNonEmpty([
+        json["mother_name"],
+        json["parents"]?["mother"]?["fullName"],
+      ]),
+      fatherName: _firstNonEmpty([
+        json["father_name"],
+        json["parents"]?["father"]?["fullName"],
+      ]),
 
       // Garante que Address nunca seja null
       address: Address.fromJson(json["address"] ?? {}),
@@ -139,7 +193,12 @@ class Student {
           ? DateTime.tryParse(json["updatedAt"]) ?? DateTime.now()
           : DateTime.now(),
 
-      schoolId: json["school_id"] ?? "",
+      schoolId: json["school_id"]?.toString() ?? "",
+      hasBirthDate:
+          DateTime.tryParse(json["birthDate"]?.toString() ?? "") != null,
+      hasCreatedAt:
+          DateTime.tryParse(json["createdAt"]?.toString() ?? "") != null,
+      raw: json,
     );
   }
 
@@ -158,10 +217,13 @@ class Student {
         "authorizedPickups":
             List<dynamic>.from(authorizedPickups.map((x) => x.toJson())),
         "nationality": nationality,
+        "birthPlace": birthPlace,
         "phoneNumber": phoneNumber,
         "email": email,
         "rg": rg,
         "cpf": cpf,
+        "mother_name": motherName,
+        "father_name": fatherName,
         "address": address.toJson(),
         "tutors": List<dynamic>.from(tutors.map((x) => x.toJson())),
 
@@ -189,10 +251,13 @@ class Student {
     HealthInfo? healthInfo,
     List<AuthorizedPickup>? authorizedPickups,
     String? nationality,
+    String? birthPlace,
     String? phoneNumber,
     String? email,
     String? rg,
     String? cpf,
+    String? motherName,
+    String? fatherName,
     Address? address,
     List<TutorInStudent>? tutors,
     String? financialResp,
@@ -215,10 +280,13 @@ class Student {
       healthInfo: healthInfo ?? this.healthInfo,
       authorizedPickups: authorizedPickups ?? this.authorizedPickups,
       nationality: nationality ?? this.nationality,
+      birthPlace: birthPlace ?? this.birthPlace,
       phoneNumber: phoneNumber ?? this.phoneNumber,
       email: email ?? this.email,
       rg: rg ?? this.rg,
       cpf: cpf ?? this.cpf,
+      motherName: motherName ?? this.motherName,
+      fatherName: fatherName ?? this.fatherName,
       address: address ?? this.address,
       tutors: tutors ?? this.tutors,
       financialResp: financialResp ?? this.financialResp,
@@ -228,7 +296,18 @@ class Student {
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       schoolId: schoolId ?? this.schoolId,
+      hasBirthDate: birthDate != null || hasBirthDate,
+      hasCreatedAt: createdAt != null || hasCreatedAt,
+      raw: raw,
     );
+  }
+
+  static String? _firstNonEmpty(List<dynamic> values) {
+    for (final value in values) {
+      final text = value?.toString().trim() ?? '';
+      if (text.isNotEmpty) return text;
+    }
+    return null;
   }
 }
 
@@ -259,6 +338,8 @@ class AuthorizedPickup {
       };
 }
 
+/// Saúde do aluno. A API troca o objeto inteiro ao salvar, então o que ela
+/// devolveu fica em [raw] e volta junto no [toJson].
 class HealthInfo {
   final bool hasHealthProblem;
   final String healthProblemDetails;
@@ -274,6 +355,7 @@ class HealthInfo {
   final String visionProblemDetails;
   final String feverMedication;
   final String foodObservations;
+  final Map<String, dynamic> raw;
 
   HealthInfo({
     required this.hasHealthProblem,
@@ -290,6 +372,7 @@ class HealthInfo {
     required this.visionProblemDetails,
     required this.feverMedication,
     required this.foodObservations,
+    this.raw = const {},
   });
 
   factory HealthInfo.fromJson(Map<String, dynamic> json) {
@@ -308,10 +391,12 @@ class HealthInfo {
       visionProblemDetails: json["visionProblemDetails"] ?? "",
       feverMedication: json["feverMedication"] ?? "",
       foodObservations: json["foodObservations"] ?? "",
+      raw: Map<String, dynamic>.from(json),
     );
   }
 
   Map<String, dynamic> toJson() => {
+        ...raw,
         "hasHealthProblem": hasHealthProblem,
         "healthProblemDetails": healthProblemDetails,
         "takesMedication": takesMedication,

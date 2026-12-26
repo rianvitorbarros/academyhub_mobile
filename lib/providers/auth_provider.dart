@@ -28,6 +28,7 @@ import 'package:academyhub_mobile/providers/guardian_official_documents_provider
 import '../services/navigation_service.dart';
 import '../services/auth_session_manager.dart';
 import '../services/offline_attendance_store.dart';
+import '../services/student_photo_cache.dart';
 import '../services/performance_trace.dart';
 
 // [NOVO] Imports para a navegação global forçada
@@ -359,6 +360,7 @@ class AuthProvider with ChangeNotifier {
     _guardianSession = null;
     _sessionPrincipal = null;
     OfflineAttendanceStore.instance.deactivate();
+    StudentPhotoCache.instance.clear();
 
     // 3. Remove do armazenamento permanente
     final prefs = await SharedPreferences.getInstance();
