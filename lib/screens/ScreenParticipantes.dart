@@ -11,7 +11,6 @@ import 'package:academyhub_mobile/screens/students/student_directory.dart';
 import 'package:academyhub_mobile/screens/students/student_filters_sheet.dart';
 import 'package:academyhub_mobile/screens/students/student_list_row.dart';
 import 'package:academyhub_mobile/screens/students/student_page.dart';
-import 'package:academyhub_mobile/services/notification.service.dart';
 import 'package:academyhub_mobile/services/registration_request_service.dart';
 import 'package:academyhub_mobile/services/websocket.dart';
 import 'package:academyhub_mobile/util/student_directory_rules.dart';
@@ -210,8 +209,8 @@ class _ScreenparticipantesMobileState extends State<ScreenparticipantesMobile> {
         context, RegistrationRequestPage(request: request));
     if (decision == null || !mounted) return;
     if (decision == RequestDecision.approved) {
-      NotificationService.instance
-          .showApprovalSuccessNotification(requestStudentName(request));
+      showAppMessage(context,
+          '${requestStudentName(request)} foi cadastrado. Falta matricular em uma turma.');
     } else {
       showAppMessage(context, 'Pedido recusado.');
     }

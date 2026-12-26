@@ -6,7 +6,6 @@ import 'package:academyhub_mobile/popup/new_registration_popup.dart';
 import 'package:academyhub_mobile/popup/new_user_popup.dart';
 import 'package:academyhub_mobile/popup/payment_received_popup.dart';
 import 'package:academyhub_mobile/popup/pop_up_new_student.dart'; // Certifique-se que o nome do arquivo está correto
-import 'package:academyhub_mobile/widgets/approval_success_popup.dart';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -59,22 +58,6 @@ class NotificationService {
     );
 
     _scaffoldMessengerKey.currentState?.showSnackBar(snackBar);
-  }
-
-  void showApprovalSuccessNotification(String studentName) {
-    final overlayState = navigatorKey.currentState?.overlay;
-    if (overlayState == null) return;
-
-    late OverlayEntry overlayEntry;
-
-    overlayEntry = OverlayEntry(
-      builder: (context) => ApprovalSuccessPopup(
-        studentName: studentName,
-        onAnimationFinished: () => overlayEntry.remove(),
-      ),
-    );
-
-    overlayState.insert(overlayEntry);
   }
 
   void showRegistrationRequestNotification({
