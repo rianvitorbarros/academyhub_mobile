@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:academyhub_mobile/config/api_config.dart';
 import 'package:academyhub_mobile/model/official_document_models.dart';
+import 'package:academyhub_mobile/util/api_error.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 
@@ -57,15 +58,6 @@ class OfficialDocumentService {
       return decoded['data'];
     }
     return decoded;
-  }
-
-  String _apiMessage(dynamic decoded, String fallback) {
-    final data = decoded is Map<String, dynamic> ? decoded : null;
-    final message = data?['message'];
-    if (message != null && message.toString().trim().isNotEmpty) {
-      return message.toString().trim();
-    }
-    return fallback;
   }
 
   String _friendlyErrorMessage(Object error, String fallback) {
@@ -186,16 +178,15 @@ class OfficialDocumentService {
             .toList();
       }
 
-      throw Exception(
-        _apiMessage(decoded, 'Não foi possível carregar os documentos.'),
-      );
+      throw ApiFailure.fromResponse(
+          response, 'Não foi possível carregar os documentos.');
+    } on ApiFailure {
+      rethrow;
     } catch (error) {
-      throw Exception(
-        _friendlyErrorMessage(
-          error,
-          'Falha na comunicação ao carregar os documentos.',
-        ),
-      );
+      throw ApiFailure(_friendlyErrorMessage(
+        error,
+        'Falha na comunicação ao carregar os documentos.',
+      ));
     }
   }
 
@@ -213,16 +204,15 @@ class OfficialDocumentService {
         return OfficialDocumentModel.fromJson(_extractItem(decoded));
       }
 
-      throw Exception(
-        _apiMessage(decoded, 'Não foi possível carregar o documento oficial.'),
-      );
+      throw ApiFailure.fromResponse(
+          response, 'Não foi possível carregar o documento oficial.');
+    } on ApiFailure {
+      rethrow;
     } catch (error) {
-      throw Exception(
-        _friendlyErrorMessage(
-          error,
-          'Falha na comunicação ao carregar o documento oficial.',
-        ),
-      );
+      throw ApiFailure(_friendlyErrorMessage(
+        error,
+        'Falha na comunicação ao carregar o documento oficial.',
+      ));
     }
   }
 
@@ -370,16 +360,15 @@ class OfficialDocumentService {
       }
 
       final decoded = _decodeBody(response);
-      throw Exception(
-        _apiMessage(decoded, 'Não foi possível baixar o documento oficial.'),
-      );
+      throw ApiFailure.fromResponse(
+          response, 'Não foi possível baixar o documento oficial.');
+    } on ApiFailure {
+      rethrow;
     } catch (error) {
-      throw Exception(
-        _friendlyErrorMessage(
-          error,
-          'Falha na comunicação ao baixar o documento oficial.',
-        ),
-      );
+      throw ApiFailure(_friendlyErrorMessage(
+        error,
+        'Falha na comunicação ao baixar o documento oficial.',
+      ));
     }
   }
 
@@ -412,14 +401,14 @@ class OfficialDocumentService {
         return OfficialDocumentModel.fromJson(_extractItem(decoded));
       }
 
-      throw Exception(_apiMessage(decoded, fallbackError));
+      throw ApiFailure.fromResponse(response, fallbackError);
+    } on ApiFailure {
+      rethrow;
     } catch (error) {
-      throw Exception(
-        _friendlyErrorMessage(
-          error,
-          'Falha na comunicação com o fluxo de documentos oficiais.',
-        ),
-      );
+      throw ApiFailure(_friendlyErrorMessage(
+        error,
+        'Falha na comunicação com o fluxo de documentos oficiais.',
+      ));
     }
   }
 
@@ -455,14 +444,14 @@ class OfficialDocumentService {
         return OfficialDocumentModel.fromJson(_extractItem(decoded));
       }
 
-      throw Exception(_apiMessage(decoded, fallbackError));
+      throw ApiFailure.fromResponse(response, fallbackError);
+    } on ApiFailure {
+      rethrow;
     } catch (error) {
-      throw Exception(
-        _friendlyErrorMessage(
-          error,
-          'Falha na comunicação com o upload de documentos oficiais.',
-        ),
-      );
+      throw ApiFailure(_friendlyErrorMessage(
+        error,
+        'Falha na comunicação com o upload de documentos oficiais.',
+      ));
     }
   }
 }

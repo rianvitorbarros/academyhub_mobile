@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:academyhub_mobile/config/api_config.dart';
 import 'package:academyhub_mobile/model/official_document_models.dart';
+import 'package:academyhub_mobile/util/api_error.dart';
 import 'package:http/http.dart' as http;
 
 class OfficialDocumentRequestService {
@@ -43,15 +44,6 @@ class OfficialDocumentRequestService {
       return decoded['data'];
     }
     return decoded;
-  }
-
-  String _apiMessage(dynamic decoded, String fallback) {
-    final data = decoded is Map<String, dynamic> ? decoded : null;
-    final message = data?['message'];
-    if (message != null && message.toString().trim().isNotEmpty) {
-      return message.toString().trim();
-    }
-    return fallback;
   }
 
   String _friendlyErrorMessage(Object error, String fallback) {
@@ -142,16 +134,15 @@ class OfficialDocumentRequestService {
             .toList();
       }
 
-      throw Exception(
-        _apiMessage(decoded, 'Não foi possível carregar as solicitações.'),
-      );
+      throw ApiFailure.fromResponse(
+          response, 'Não foi possível carregar as solicitações.');
+    } on ApiFailure {
+      rethrow;
     } catch (error) {
-      throw Exception(
-        _friendlyErrorMessage(
-          error,
-          'Falha na comunicação ao carregar as solicitações.',
-        ),
-      );
+      throw ApiFailure(_friendlyErrorMessage(
+        error,
+        'Falha na comunicação ao carregar as solicitações.',
+      ));
     }
   }
 
@@ -169,16 +160,15 @@ class OfficialDocumentRequestService {
         return OfficialDocumentRequestModel.fromJson(_extractItem(decoded));
       }
 
-      throw Exception(
-        _apiMessage(decoded, 'Não foi possível carregar a solicitação.'),
-      );
+      throw ApiFailure.fromResponse(
+          response, 'Não foi possível carregar a solicitação.');
+    } on ApiFailure {
+      rethrow;
     } catch (error) {
-      throw Exception(
-        _friendlyErrorMessage(
-          error,
-          'Falha na comunicação ao carregar a solicitação.',
-        ),
-      );
+      throw ApiFailure(_friendlyErrorMessage(
+        error,
+        'Falha na comunicação ao carregar a solicitação.',
+      ));
     }
   }
 
@@ -265,19 +255,15 @@ class OfficialDocumentRequestService {
         return OfficialDocumentRequestModel.fromJson(_extractItem(decoded));
       }
 
-      throw Exception(
-        _apiMessage(
-          decoded,
-          'Não foi possível atualizar o status da solicitação.',
-        ),
-      );
+      throw ApiFailure.fromResponse(
+          response, 'Não foi possível atualizar o status da solicitação.');
+    } on ApiFailure {
+      rethrow;
     } catch (error) {
-      throw Exception(
-        _friendlyErrorMessage(
-          error,
-          'Falha na comunicação ao atualizar o status da solicitação.',
-        ),
-      );
+      throw ApiFailure(_friendlyErrorMessage(
+        error,
+        'Falha na comunicação ao atualizar o status da solicitação.',
+      ));
     }
   }
 
@@ -301,14 +287,14 @@ class OfficialDocumentRequestService {
         return OfficialDocumentRequestModel.fromJson(_extractItem(decoded));
       }
 
-      throw Exception(_apiMessage(decoded, fallbackError));
+      throw ApiFailure.fromResponse(response, fallbackError);
+    } on ApiFailure {
+      rethrow;
     } catch (error) {
-      throw Exception(
-        _friendlyErrorMessage(
-          error,
-          'Falha na comunicação com o fluxo de solicitações.',
-        ),
-      );
+      throw ApiFailure(_friendlyErrorMessage(
+        error,
+        'Falha na comunicação com o fluxo de solicitações.',
+      ));
     }
   }
 }

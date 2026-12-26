@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:academyhub_mobile/model/invoice_model.dart';
+import 'package:academyhub_mobile/util/api_error.dart';
 import 'package:academyhub_mobile/util/billing_competence.dart';
 import 'package:academyhub_mobile/util/external_payment_helper.dart';
 import 'package:http/http.dart' as http;
@@ -32,6 +33,9 @@ class InvoiceApiException implements Exception {
 
   factory InvoiceApiException.fromResponse(http.Response response,
       {required String fallback}) {
+    if (response.statusCode == 403) {
+      return const InvoiceApiException(permissionDeniedMessage);
+    }
     try {
       final body = jsonDecode(response.body);
       if (body is Map) {
@@ -79,7 +83,8 @@ class InvoiceService {
       final data = jsonDecode(response.body);
       return Invoice.fromJson(data);
     } else {
-      throw Exception('Falha ao criar fatura: ${response.body}');
+      throw InvoiceApiException.fromResponse(response,
+          fallback: 'Não foi possível criar a cobrança. Tente de novo.');
     }
   }
 
@@ -115,7 +120,8 @@ class InvoiceService {
       final List<dynamic> data = jsonDecode(response.body);
       return data.map((json) => Invoice.fromJson(json)).toList();
     } else {
-      throw Exception('Falha ao buscar faturas do aluno: ${response.body}');
+      throw InvoiceApiException.fromResponse(response,
+          fallback: 'Não foi possível buscar as cobranças do aluno.');
     }
   }
 

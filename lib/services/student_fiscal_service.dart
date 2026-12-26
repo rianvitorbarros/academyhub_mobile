@@ -1,3 +1,4 @@
+import 'package:academyhub_mobile/util/api_error.dart';
 import 'dart:typed_data';
 import 'dart:convert';
 
@@ -84,6 +85,9 @@ class StudentFiscalService {
     final decoded = _decode(response);
     if (response.statusCode >= 200 && response.statusCode < 300) return decoded;
     final map = decoded is Map ? decoded : const {};
+    if (response.statusCode == 403) {
+      throw const FiscalApiException(permissionDeniedMessage, statusCode: 403);
+    }
     final message = map['message']?.toString().trim();
     throw FiscalApiException(
       (message == null || message.isEmpty) ? fallback : message,

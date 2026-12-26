@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:academyhub_mobile/model/report_card_exam_import_model.dart';
 import 'package:academyhub_mobile/model/report_card_model.dart';
+import 'package:academyhub_mobile/model/school_transcript_model.dart';
 import 'package:academyhub_mobile/config/api_client.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -128,6 +129,87 @@ class ReportCardService {
 
     final data = _decodeResponse(response);
     return ReportCardModel.fromJson(data['data']);
+  }
+
+  /// Notas dos boletins do aluno no ano, por disciplina e bimestre.
+  Future<SchoolTranscriptModel> getStudentHistory({
+    required String token,
+    required String studentId,
+    required int schoolYear,
+  }) async {
+    final response = await ApiClient.get(
+      _uri('/api/report-cards/student-history',
+          {'studentId': studentId, 'schoolYear': schoolYear}),
+      headers: _headers(token),
+    );
+    final data = _decodeResponse(response);
+    return SchoolTranscriptModel.fromJson(
+        Map<String, dynamic>.from(data['data'] as Map));
+  }
+
+  /// Garante a disciplina no boletim do bimestre, quando ela ainda não existe.
+  Future<SchoolTranscriptScoreContext> ensureStudentTermSubject({
+    required String token,
+    required String studentId,
+    required String termId,
+    required int schoolYear,
+    required String subjectId,
+  }) async {
+    final response = await ApiClient.post(
+      _uri('/api/report-cards/student-term-subject'),
+      headers: _headers(token),
+      body: jsonEncode({
+        'studentId': studentId,
+        'termId': termId,
+        'schoolYear': schoolYear,
+        'subjectId': subjectId,
+      }),
+    );
+    final data = _decodeResponse(response);
+    return SchoolTranscriptScoreContext.fromJson(
+        Map<String, dynamic>.from(data['data'] as Map));
+  }
+
+  /// Muda a nota de um bimestre pela ficha do aluno. A observação do professor
+  /// não é enviada, então continua como está. A API confere os "esperados"
+  /// antes de gravar, para a nota não cair em outro boletim.
+  Future<void> saveStudentTermScore({
+    required String token,
+    required String studentId,
+    required int schoolYear,
+    required String termId,
+    required String subjectId,
+    required SchoolTranscriptScoreContext target,
+    required double? testScore,
+    required double? activityScore,
+    required double? participationScore,
+  }) async {
+    final clear = testScore == null &&
+        activityScore == null &&
+        participationScore == null;
+    final response = await ApiClient.patch(
+      _uri(
+          '/api/report-cards/${target.reportCardId}/subjects/$subjectId/score'),
+      headers: _headers(token),
+      body: jsonEncode({
+        'reason': clear
+            ? 'Nota removida na ficha do aluno.'
+            : 'Edição na ficha do aluno.',
+        if (clear)
+          'clearScore': true
+        else ...{
+          'testScore': testScore,
+          'activityScore': activityScore,
+          'participationScore': participationScore,
+        },
+        'expectedTermId': termId,
+        'expectedSchoolYear': schoolYear,
+        if (target.classId.isNotEmpty) 'expectedClassId': target.classId,
+        'expectedStudentId': studentId,
+        'expectedTeacherId': target.teacherId,
+      }),
+    );
+    _decodeResponse(response);
   }
 
   Future<ReportCardModel> updateTeacherSubjectDevelopmentalAssessment({
