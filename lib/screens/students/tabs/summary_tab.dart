@@ -84,11 +84,13 @@ class _EnrollmentCard extends StatelessWidget {
             onTap: () => Navigator.of(context).pop(2)),
       ]),
     );
-    if (picked == null || !context.mounted) return;
-    final done = picked == 1
-        ? await openEnrollment(context, file.directory, file.student,
-            current: enrollment)
-        : await unenroll(context, file.directory, file.student, enrollment);
+    if (!context.mounted) return;
+    final done = await switch (picked) {
+      1 => openEnrollment(context, file.directory, file.student,
+          current: enrollment),
+      2 => unenroll(context, file.directory, file.student, enrollment),
+      _ => Future.value(false),
+    };
     if (done) file.loadNext();
   }
 
@@ -139,36 +141,16 @@ class _EnrollmentCard extends StatelessWidget {
         const SizedBox(height: 2),
         Padding(
           padding: const EdgeInsets.only(right: 8),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (final (label, value) in [
-                ('Turma', enrollment.classInfo.name),
-                (
-                  'Mensalidade',
-                  file.hideValues
-                      ? 'R\$ ••••'
-                      : formatCents((enrollment.agreedFee * 100).round())
-                ),
-                ('Desde', since == null ? 'Sem data' : formatDay(since)),
-              ])
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(label, style: appText(13, c.textSoft)),
-                        const SizedBox(height: 2),
-                        Text(value,
-                            style:
-                                appText(15, c.text, weight: FontWeight.w600)),
-                      ],
-                    ),
-                  ),
-                ),
-            ],
-          ),
+          child: _facts(context, c, [
+            ('Turma', enrollment.classInfo.name),
+            (
+              'Mensalidade',
+              file.hideValues
+                  ? 'R\$ ••••'
+                  : formatCents((enrollment.agreedFee * 100).round())
+            ),
+            ('Desde', since == null ? 'Sem data' : formatDay(since)),
+          ]),
         ),
         if (file.can.preEnroll) ...[
           Padding(
@@ -182,6 +164,33 @@ class _EnrollmentCard extends StatelessWidget {
         ],
       ]),
     );
+  }
+
+  /// Três colunas; com a fonte aumentada, uma linha para cada.
+  Widget _facts(
+      BuildContext context, AppColors c, List<(String, String)> facts) {
+    if (largeText(context)) {
+      return Column(children: [
+        for (final (label, value) in facts) AppFact(label, value),
+      ]);
+    }
+    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      for (final (label, value) in facts)
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: appText(13, c.textSoft)),
+                const SizedBox(height: 2),
+                Text(value,
+                    style: appText(15, c.text, weight: FontWeight.w600)),
+              ],
+            ),
+          ),
+        ),
+    ]);
   }
 
   Widget _nextYear(BuildContext context, AppColors c) {
@@ -494,12 +503,16 @@ class _Tile extends StatelessWidget {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Expanded(
-            child: Text(title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: appText(13.5, c.textSoft)),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(title, style: appText(13.5, c.textSoft)),
+            ),
           ),
-          if (icon != null) Icon(icon, size: 20, color: color),
+          if (icon != null) ...[
+            const SizedBox(width: 6),
+            Icon(icon, size: 20, color: color),
+          ],
         ]),
         const SizedBox(height: 4),
         if (value == null) ...const [

@@ -330,10 +330,9 @@ class _PreEnrollmentPageState extends State<PreEnrollmentPage> {
           if (_reasonMissing) setState(() => _reasonMissing = false);
         }),
         if (_reasonMissing)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 14),
-            child: const AppNotice(
-                'Informe por que o aluno vai para outra série',
+          const Padding(
+            padding: EdgeInsets.only(bottom: 14),
+            child: AppNotice('Informe por que o aluno vai para outra série',
                 tone: AppTone.red),
           ),
       ],

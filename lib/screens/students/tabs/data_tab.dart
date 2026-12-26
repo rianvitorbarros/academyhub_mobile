@@ -160,8 +160,10 @@ class DataTab extends StatelessWidget {
               copy: student.rg, copied: 'RG copiado.'),
           _Fact('Naturalidade', student.birthPlace),
           _Fact('Matrícula', student.enrollmentNumber),
-          _Fact('Mãe', student.motherName),
-          _Fact('Pai', student.fatherName),
+          _Fact('Mãe', student.motherName,
+              wide: (student.motherName ?? '').length > 24),
+          _Fact('Pai', student.fatherName,
+              wide: (student.fatherName ?? '').length > 24),
         ]),
       ],
     );
@@ -321,7 +323,7 @@ class _Facts extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final single = MediaQuery.textScalerOf(context).scale(10) > 12;
+    final single = largeText(context);
     return LayoutBuilder(builder: (context, box) {
       final width = single ? box.maxWidth : (box.maxWidth - 12) / 2;
       return Wrap(spacing: 12, runSpacing: 14, children: [

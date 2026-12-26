@@ -233,7 +233,7 @@ class _StudentHeader extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text(student.fullName.trim(),
-                    maxLines: 2,
+                    maxLines: largeText(context) ? 3 : 2,
                     overflow: TextOverflow.ellipsis,
                     style: appTitle(21, c.text)),
               ),
@@ -242,9 +242,9 @@ class _StudentHeader extends StatelessWidget {
                 [
                   entry.className.isEmpty ? 'Sem turma' : entry.className,
                   if (entry.className.isNotEmpty && shift.isNotEmpty) shift,
-                  if (age != null) age == 1 ? '1 ano' : '$age anos',
+                  if (age != null) age == 1 ? '1\u00a0ano' : '$age\u00a0anos',
                 ].join(' · '),
-                maxLines: 1,
+                maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: appText(13.5, c.textSoft),
               ),

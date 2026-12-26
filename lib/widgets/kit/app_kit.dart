@@ -87,6 +87,10 @@ TextStyle appText(double size, Color color,
         letterSpacing: 0);
 
 /// Aparelho pedindo menos animação.
+/// Fonte do aparelho bem aumentada: o conteúdo troca colunas por linhas.
+bool largeText(BuildContext context) =>
+    MediaQuery.textScalerOf(context).scale(10) > 12;
+
 bool reduceMotion(BuildContext context) =>
     MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
@@ -331,7 +335,7 @@ class _RenderBleed extends RenderProxyBox {
       transform.translateByDouble(-_extra, 0, 0, 1);
 }
 
-class AppChipBar<T> extends StatelessWidget {
+class AppChipBar<T> extends StatefulWidget {
   final List<(T, String, int?)> options;
   final T value;
   final ValueChanged<T> onChanged;
@@ -343,16 +347,51 @@ class AppChipBar<T> extends StatelessWidget {
       required this.onChanged});
 
   @override
+  State<AppChipBar<T>> createState() => _AppChipBarState<T>();
+}
+
+class _AppChipBarState<T> extends State<AppChipBar<T>> {
+  final _selected = GlobalKey();
+
+  @override
+  void initState() {
+    super.initState();
+    _reveal(Duration.zero);
+  }
+
+  @override
+  void didUpdateWidget(AppChipBar<T> old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value) _reveal(const Duration(milliseconds: 200));
+  }
+
+  /// A escolhida fica inteira na tela, mesmo quando veio de um atalho.
+  void _reveal(Duration duration) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final chip = _selected.currentContext;
+        if (chip == null) return;
+        final bar = Scrollable.of(chip).position;
+        bar.ensureVisible(chip.findRenderObject()!,
+            alignment: .5,
+            duration: reduceMotion(chip) ? Duration.zero : duration,
+            curve: Curves.easeOutCubic);
+      });
+
+  @override
   Widget build(BuildContext context) => SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         child: Row(children: [
-          for (final (index, (option, label, count)) in options.indexed) ...[
+          for (final (index, (option, label, count))
+              in widget.options.indexed) ...[
             if (index > 0) const SizedBox(width: 8),
-            AppChip(label,
-                count: count,
-                selected: option == value,
-                onTap: () => onChanged(option)),
+            KeyedSubtree(
+              key: option == widget.value ? _selected : null,
+              child: AppChip(label,
+                  count: count,
+                  selected: option == widget.value,
+                  onTap: () => widget.onChanged(option)),
+            ),
           ],
         ]),
       );
@@ -953,7 +992,7 @@ Future<T?> showAppSheet<T>(
                           Semantics(
                             header: true,
                             child: Text(title,
-                                maxLines: 2,
+                                maxLines: 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: appTitle(24, c.text)),
                           ),
@@ -1236,13 +1275,13 @@ class AppPage extends StatelessWidget {
                         Semantics(
                           header: true,
                           child: Text(title,
-                              maxLines: 2,
+                              maxLines: largeText(context) ? 3 : 2,
                               overflow: TextOverflow.ellipsis,
                               style: appTitle(22, c.text)),
                         ),
                         if ((subtitle ?? '').isNotEmpty)
                           Text(subtitle!,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: appText(13, c.textSoft)),
                       ]),
@@ -1505,7 +1544,7 @@ class AppTapField extends StatelessWidget {
             child: InkWell(
               onTap: onTap,
               child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 50),
+                constraints: const BoxConstraints(minHeight: 46),
                 child: Padding(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
