@@ -21,7 +21,8 @@ abstract final class TabMotion {
 /// Conteúdo das abas. Cada aba é criada na primeira visita e continua viva, com
 /// posição, filtros e seleção; só a escolhida aparece.
 ///
-/// A aba nova entra de uma vez, com uma aparição suave vinda do lado dela. Um
+/// A aba nova aparece de uma vez por cima da anterior, vinda do lado dela, sem
+/// passar por um instante vazio. Um
 /// toque durante a animação vai direto para a última aba escolhida.
 class TabPanels extends StatefulWidget {
   final TabController controller;
@@ -44,6 +45,9 @@ class _TabPanelsState extends State<TabPanels>
 
   /// 1 quando a aba nova está à direita da anterior, -1 quando à esquerda.
   int _side = 1;
+
+  /// Aba que fica por baixo até a nova terminar de aparecer.
+  int? _leaving;
   double _dragged = 0;
   bool _dragging = false;
 
@@ -51,6 +55,11 @@ class _TabPanelsState extends State<TabPanels>
   void initState() {
     super.initState();
     widget.controller.addListener(_onTab);
+    _entrance.addStatusListener((status) {
+      if (status == AnimationStatus.completed && _leaving != null) {
+        setState(() => _leaving = null);
+      }
+    });
   }
 
   @override
@@ -64,12 +73,14 @@ class _TabPanelsState extends State<TabPanels>
   void _onTab() {
     final index = widget.controller.index;
     if (index == _index) return;
+    final reduced = reduceMotion(context);
     setState(() {
       _side = index > _index ? 1 : -1;
+      _leaving = reduced ? null : _index;
       _index = index;
       _visited.add(index);
     });
-    reduceMotion(context) ? _entrance.value = 1 : _entrance.forward(from: 0);
+    reduced ? _entrance.value = 1 : _entrance.forward(from: 0);
   }
 
   void _onDragEnd(DragEndDetails details) {
@@ -86,6 +97,13 @@ class _TabPanelsState extends State<TabPanels>
 
   @override
   Widget build(BuildContext context) {
+    final background = AppColors.of(context).background;
+    // A escolhida é pintada por último, por cima da que está saindo.
+    final order = [
+      for (var i = 0; i < widget.children.length; i++)
+        if (i != _index && _visited.contains(i)) i,
+      _index,
+    ];
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
       // Onde o dedo encostou, e não onde o arrasto foi reconhecido.
@@ -101,30 +119,38 @@ class _TabPanelsState extends State<TabPanels>
       onHorizontalDragEnd: _onDragEnd,
       child: ClipRect(
         child: Stack(fit: StackFit.expand, children: [
-          for (final (index, child) in widget.children.indexed)
-            if (_visited.contains(index))
-              Offstage(
-                key: ValueKey(index),
-                offstage: index != _index,
-                child: TickerMode(
-                  enabled: index == _index,
-                  child: AnimatedBuilder(
-                    animation: _curve,
-                    builder: (context, child) {
-                      final progress = index == _index ? _curve.value : 1.0;
-                      return Opacity(
-                        opacity: progress,
-                        child: Transform.translate(
-                          offset: Offset(
-                              _side * TabMotion.slide * (1 - progress), 0),
-                          child: child,
-                        ),
-                      );
-                    },
-                    child: RepaintBoundary(child: child),
+          for (final index in order)
+            Offstage(
+              key: ValueKey(index),
+              offstage: index != _index && index != _leaving,
+              child: TickerMode(
+                enabled: index == _index,
+                child: IgnorePointer(
+                  ignoring: index != _index,
+                  child: ExcludeSemantics(
+                    excluding: index != _index,
+                    child: AnimatedBuilder(
+                      animation: _curve,
+                      builder: (context, child) {
+                        final progress = index == _index ? _curve.value : 1.0;
+                        return Opacity(
+                          opacity: progress,
+                          child: ColoredBox(
+                            color: background,
+                            child: Transform.translate(
+                              offset: Offset(
+                                  _side * TabMotion.slide * (1 - progress), 0),
+                              child: child,
+                            ),
+                          ),
+                        );
+                      },
+                      child: RepaintBoundary(child: widget.children[index]),
+                    ),
                   ),
                 ),
               ),
+            ),
         ]),
       ),
     );

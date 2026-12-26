@@ -63,10 +63,14 @@ void main() {
     tabs.animateTo(1);
     await tester.pump();
     expect(left(tester, 'B'), closeTo(16, .1));
+    // A anterior fica por baixo: não há instante vazio.
+    expect(find.text('Linha A 0'), findsOneWidget);
     await tester.pump(const Duration(milliseconds: 100));
     expect(left(tester, 'B'), inExclusiveRange(0, 16));
     await tester.pump(const Duration(milliseconds: 150));
+    await tester.pump();
     expect(left(tester, 'B'), 0);
+    expect(find.text('Linha A 0'), findsNothing);
     tabs.animateTo(0);
     await tester.pump();
     expect(left(tester, 'A'), closeTo(-16, .1));
@@ -82,6 +86,7 @@ void main() {
     tabs.animateTo(4);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump();
     expect(left(tester, 'E'), 0);
     expect(find.text('Linha D 0'), findsNothing);
   });
