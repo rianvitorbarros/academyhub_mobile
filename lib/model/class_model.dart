@@ -1,5 +1,4 @@
 // lib/model/class_model.dart
-import 'package:flutter/foundation.dart';
 
 class ClassModel {
   final String id;
@@ -14,6 +13,8 @@ class ClassModel {
   final String status;
   final int studentCount;
   final Map<String, dynamic>? scheduleSettings;
+  final DateTime? createdAt;
+  final DateTime? updatedAt;
 
   // --- [NOVO CAMPO OBRIGATÓRIO] ---
   final String schoolId;
@@ -32,6 +33,8 @@ class ClassModel {
     required this.status,
     required this.studentCount,
     this.scheduleSettings,
+    this.createdAt,
+    this.updatedAt,
 
     // --- [NOVO CAMPO OBRIGATÓRIO] ---
     required this.schoolId,
@@ -52,6 +55,8 @@ class ClassModel {
       status: json['status'] ?? 'Planejada',
       studentCount: json['studentCount'] ?? 0,
       scheduleSettings: json['scheduleSettings'] as Map<String, dynamic>?,
+      createdAt: DateTime.tryParse('${json['createdAt'] ?? ''}'),
+      updatedAt: DateTime.tryParse('${json['updatedAt'] ?? ''}'),
 
       // --- [NOVO CAMPO OBRIGATÓRIO] ---
       // O servidor agora SEMPRE enviará o school_id
@@ -72,6 +77,8 @@ class ClassModel {
       'capacity': capacity,
       'status': status,
       'scheduleSettings': scheduleSettings,
+      if (createdAt != null) 'createdAt': createdAt!.toIso8601String(),
+      if (updatedAt != null) 'updatedAt': updatedAt!.toIso8601String(),
 
       // --- [NOVO CAMPO] ---
       // Não enviamos school_id no create, o servidor pega do token.
@@ -94,6 +101,8 @@ class ClassModel {
     String? status,
     int? studentCount,
     Map<String, dynamic>? scheduleSettings,
+    DateTime? createdAt,
+    DateTime? updatedAt,
 
     // --- [NOVO CAMPO] ---
     String? schoolId,
@@ -112,11 +121,21 @@ class ClassModel {
       status: status ?? this.status,
       studentCount: studentCount ?? this.studentCount,
       scheduleSettings: scheduleSettings ?? this.scheduleSettings,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
 
       // --- [NOVO CAMPO] ---
       schoolId: schoolId ?? this.schoolId,
       // --------------------
     );
+  }
+
+  bool get isRecentlyCreated {
+    final created = createdAt;
+    if (created == null) return false;
+    final now = DateTime.now();
+    return created.isAfter(now.subtract(const Duration(hours: 48))) &&
+        created.isBefore(now.add(const Duration(minutes: 5)));
   }
 }
 

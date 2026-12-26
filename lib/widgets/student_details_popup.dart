@@ -5,7 +5,10 @@ import 'package:universal_html/html.dart' as html;
 import 'package:academyhub_mobile/model/academic_record_model.dart';
 import 'package:academyhub_mobile/model/class_model.dart';
 import 'package:academyhub_mobile/model/enrollment_model.dart';
+import 'package:academyhub_mobile/model/invoice_model.dart';
 import 'package:academyhub_mobile/model/model_alunos.dart';
+import 'package:academyhub_mobile/services/invoice_service.dart';
+import 'package:academyhub_mobile/util/overdue_invoices.dart';
 import 'package:academyhub_mobile/model/school_model.dart';
 import 'package:academyhub_mobile/model/tutor_model.dart';
 import 'package:academyhub_mobile/providers/auth_provider.dart';
@@ -323,6 +326,10 @@ class _StudentDetailsPopupState extends State<StudentDetailsPopup>
     );
   }
 
+  Future<List<Invoice>> _loadInvoices() => InvoiceService().getInvoicesByStudent(
+      studentId: _currentStudent.id,
+      token: Provider.of<AuthProvider>(context, listen: false).token!);
+
   // 3. IRPF
   Future<void> _showIncomeTaxDialogAndGenerate() async {
     if (_currentStudent.tutors.isEmpty) {
@@ -341,15 +348,15 @@ class _StudentDetailsPopupState extends State<StudentDetailsPopup>
     );
     if (result != null && mounted) {
       final Tutor selectedTutor = result['tutor'];
-      final double totalAmount = result['amount'];
-      final String periodDescription = result['period'];
 
       _generateAndShowPdf(
-        generatorFunction: () => _pdfService.generateIncomeTaxPdf(
+        generatorFunction: () async => _pdfService.generateIncomeTaxPdf(
             _currentStudent,
             selectedTutor,
-            totalAmount,
-            periodDescription,
+            [
+              for (final invoice in await _loadInvoices())
+                if (invoice.status == 'paid') invoice,
+            ],
             school),
         defaultFileName: _getFileName('Declaracao_IRPF'),
         setLoadingState: (l) => setState(() => _isGeneratingIncomeTaxPdf = l),
@@ -371,11 +378,11 @@ class _StudentDetailsPopupState extends State<StudentDetailsPopup>
     }
     final String currentGrade = '${_activeEnrollment!.classInfo.grade}';
     final int currentYear = _activeEnrollment!.academicYear;
-    final String nextYear = (currentYear + 1).toString();
 
     _generateAndShowPdf(
       generatorFunction: () => _pdfService.generateEnrollmentStatusPdf(
-          _currentStudent, currentGrade, nextYear, school),
+          _currentStudent, currentGrade, school,
+          academicYear: currentYear),
       defaultFileName: _getFileName('Declaracao_Cursando'),
       setLoadingState: (l) =>
           setState(() => _isGeneratingEnrollmentStatusPdf = l),
@@ -397,8 +404,9 @@ class _StudentDetailsPopupState extends State<StudentDetailsPopup>
     final String currentGrade = _activeEnrollment!.classInfo.grade;
 
     _generateAndShowPdf(
-      generatorFunction: () => _pdfService.generateNothingPendingPdf(
-          _currentStudent, currentGrade, school),
+      generatorFunction: () async => _pdfService.generateNothingPendingPdf(
+          _currentStudent, currentGrade, school,
+          invoices: await requireNothingOverdue(_loadInvoices)),
       defaultFileName: _getFileName('Nada_Consta'),
       setLoadingState: (l) =>
           setState(() => _isGeneratingNothingPendingPdf = l),

@@ -12,6 +12,7 @@ class SchoolModel {
 
   // [NOVO] Campo para Portaria/Ato Autorizativo
   String? authorizationProtocol;
+  String? inepCode;
 
   String? contactPhone;
   String? contactEmail;
@@ -32,6 +33,7 @@ class SchoolModel {
     this.stateRegistration,
     this.municipalRegistration,
     this.authorizationProtocol, // Novo
+    this.inepCode,
     this.contactPhone,
     this.contactEmail,
     this.address,
@@ -76,6 +78,7 @@ class SchoolModel {
       municipalRegistration: json['municipalRegistration'],
       authorizationProtocol:
           json['authorizationProtocol'], // Mapeamento do novo campo
+      inepCode: json['inepCode']?.toString(),
       contactPhone: json['contactPhone'],
       contactEmail: json['contactEmail'],
       address: json['address'] != null

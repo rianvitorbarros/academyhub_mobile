@@ -1,9 +1,59 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:academyhub_mobile/model/invoice_model.dart';
+import 'package:academyhub_mobile/util/billing_competence.dart';
+import 'package:academyhub_mobile/util/external_payment_helper.dart';
 import 'package:http/http.dart' as http;
+import 'package:http_parser/http_parser.dart';
 import 'package:academyhub_mobile/config/api_config.dart';
 import 'package:academyhub_mobile/services/guardian_session_exception.dart';
+
+class ManualPaymentResult {
+  final Invoice invoice;
+  final String? message;
+  final String? gatewayCancelStatus;
+  final bool gatewayWarning;
+
+  ManualPaymentResult({
+    required this.invoice,
+    this.message,
+    this.gatewayCancelStatus,
+    required this.gatewayWarning,
+  });
+}
+
+/// Recusa da API com o código do motivo, para a tela decidir o que oferecer.
+class InvoiceApiException implements Exception {
+  final String message;
+  final String? code;
+  final Map<String, dynamic>? details;
+
+  const InvoiceApiException(this.message, {this.code, this.details});
+
+  factory InvoiceApiException.fromResponse(http.Response response,
+      {required String fallback}) {
+    try {
+      final body = jsonDecode(response.body);
+      if (body is Map) {
+        final details = body['details'];
+        return InvoiceApiException(
+          body['message']?.toString() ?? fallback,
+          code: body['code']?.toString(),
+          details: details is Map ? Map<String, dynamic>.from(details) : null,
+        );
+      }
+    } catch (_) {
+      // Resposta que não é JSON (ex.: página de erro do servidor).
+    }
+    return InvoiceApiException(fallback);
+  }
+
+  bool get isAlreadyPaid => code == 'COMPETENCE_ALREADY_PAID';
+  bool get isAlreadyOpen => code == 'COMPETENCE_ALREADY_OPEN';
+
+  @override
+  String toString() => message;
+}
 
 class InvoiceService {
   final String _baseUrl = ApiConfig.apiUrl;
@@ -182,24 +232,174 @@ class InvoiceService {
   Future<void> cancelInvoice({
     required String invoiceId,
     required String token,
+    String? reason,
+    String? note,
   }) async {
-    final url = Uri.parse('$_baseUrl/invoices/$invoiceId/cancel');
-    final headers = _getHeaders(token);
+    final response = await http.put(
+      Uri.parse('$_baseUrl/invoices/$invoiceId/cancel'),
+      headers: _getHeaders(token),
+      body: reason == null
+          ? null
+          : jsonEncode({
+              'reason': reason,
+              if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+            }),
+    );
+    if (response.statusCode == 200 || response.statusCode == 204) return;
+    throw InvoiceApiException.fromResponse(response,
+        fallback: 'Não foi possível cancelar a cobrança.');
+  }
 
-    final response = await http.put(url, headers: headers);
+  /// Data sem hora: a API grava o dia informado, sem depender de fuso.
+  String _dateOnly(DateTime date) =>
+      '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
-    if (response.statusCode == 200 || response.statusCode == 204) {
-      return;
-    } else {
-      String msg = 'Erro desconhecido';
-      try {
-        final body = jsonDecode(response.body);
-        msg = body['message'] ?? response.body;
-      } catch (_) {
-        msg = response.body;
-      }
-      throw Exception(msg);
+  Future<http.Response> _sendExternalPayment(
+    String path, {
+    required String token,
+    required String method,
+    required DateTime paidAt,
+    required int amount,
+    String? note,
+    PaymentProofFile? proof,
+    Map<String, String> fields = const {},
+  }) async {
+    final request =
+        http.MultipartRequest('POST', Uri.parse('$_baseUrl/invoices/$path'))
+          ..headers.addAll({
+            'Authorization': 'Bearer $token',
+            'Accept': 'application/json',
+          })
+          ..fields.addAll({
+            'method': method,
+            'paidAt': _dateOnly(paidAt),
+            'amount': amount.toString(),
+            if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
+            ...fields,
+          });
+
+    if (proof != null && proof.bytes.isNotEmpty) {
+      final mimeParts = proof.mimeType.split('/');
+      request.files.add(
+        http.MultipartFile.fromBytes(
+          'receipt',
+          proof.bytes,
+          filename: proof.name.trim(),
+          contentType: mimeParts.length == 2
+              ? MediaType(mimeParts[0], mimeParts[1])
+              : null,
+        ),
+      );
     }
+    return http.Response.fromStream(await request.send());
+  }
+
+  ManualPaymentResult _parsePaymentResult(http.Response response) {
+    final decoded = jsonDecode(response.body);
+    if (decoded is Map<String, dynamic> &&
+        decoded['invoice'] is Map<String, dynamic>) {
+      return ManualPaymentResult(
+        invoice: Invoice.fromJson(decoded['invoice'] as Map<String, dynamic>),
+        message: decoded['message']?.toString(),
+        gatewayCancelStatus: decoded['gatewayCancelStatus']?.toString(),
+        gatewayWarning: decoded['gatewayWarning'] != null,
+      );
+    }
+    throw Exception('Retorno inesperado ao registrar pagamento externo.');
+  }
+
+  /// Dá baixa em uma cobrança existente e cancela o boleto/Pix no banco.
+  Future<ManualPaymentResult> registerManualPayment({
+    required String invoiceId,
+    required String token,
+    required String method,
+    required DateTime paidAt,
+    required int amount,
+    String? note,
+    PaymentProofFile? proof,
+  }) async {
+    final response = await _sendExternalPayment(
+      '$invoiceId/manual-payment',
+      token: token,
+      method: method,
+      paidAt: paidAt,
+      amount: amount,
+      note: note,
+      proof: proof,
+    );
+    if (response.statusCode == 200) return _parsePaymentResult(response);
+    throw InvoiceApiException.fromResponse(response,
+        fallback: 'Não foi possível registrar o pagamento externo.');
+  }
+
+  /// Registra uma cobrança já recebida, sem gerar Pix nem boleto.
+  Future<ManualPaymentResult> registerPaidInvoice({
+    required String token,
+    required String studentId,
+    required String tutorId,
+    required String competence,
+    required String category,
+    required int dueDay,
+    required String method,
+    required DateTime paidAt,
+    required int amount,
+    String? description,
+    String? note,
+    PaymentProofFile? proof,
+  }) async {
+    final response = await _sendExternalPayment(
+      'paid',
+      token: token,
+      method: method,
+      paidAt: paidAt,
+      amount: amount,
+      note: note,
+      proof: proof,
+      fields: {
+        'studentId': studentId,
+        'tutorId': tutorId,
+        'competence': competence,
+        'category': category,
+        'dueDay': dueDay.toString(),
+        if (description != null && description.trim().isNotEmpty)
+          'description': description.trim(),
+      },
+    );
+    if (response.statusCode == 201) return _parsePaymentResult(response);
+    throw InvoiceApiException.fromResponse(response,
+        fallback: 'O servidor não confirmou o registro. Tente de novo: se o '
+            'pagamento já tiver sido salvo, ele não será duplicado.');
+  }
+
+  Future<ManualPaymentResult> reverseManualPayment({
+    required String invoiceId,
+    required String token,
+    required String reason,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/invoices/$invoiceId/manual-payment/reverse'),
+      headers: _getHeaders(token),
+      body: jsonEncode({'reason': reason}),
+    );
+    if (response.statusCode == 200) return _parsePaymentResult(response);
+    throw InvoiceApiException.fromResponse(response,
+        fallback: 'Não foi possível estornar o pagamento.');
+  }
+
+  Future<BillingContext> getBillingContext({
+    required String studentId,
+    required String token,
+  }) async {
+    final response = await http.get(
+      Uri.parse('$_baseUrl/invoices/student/$studentId/billing-context'),
+      headers: _getHeaders(token),
+    );
+    if (response.statusCode == 200) {
+      return BillingContext.fromJson(
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>);
+    }
+    throw InvoiceApiException.fromResponse(response,
+        fallback: 'Não foi possível consultar os anos letivos do aluno.');
   }
 
   // --- Download do PDF Unificado ---
@@ -260,6 +460,36 @@ class InvoiceService {
       }
       throw Exception(msg);
     }
+  }
+
+  /// Reenvia a cobrança ao responsável e devolve a mensagem do servidor, que
+  /// explica o que falta quando o envio não é possível.
+  Future<({bool sent, String message})> resendToGuardian({
+    required String invoiceId,
+    required String token,
+  }) async {
+    final response = await http.post(
+      Uri.parse('$_baseUrl/invoices/$invoiceId/resend'),
+      headers: _getHeaders(token),
+    );
+    Map<String, dynamic> body = const {};
+    try {
+      body = Map<String, dynamic>.from(
+          jsonDecode(utf8.decode(response.bodyBytes)) as Map);
+    } catch (_) {
+      // Resposta sem JSON: vale a mensagem padrão abaixo.
+    }
+    final accepted = response.statusCode >= 200 && response.statusCode < 300;
+    final sent = accepted && body['success'] != false;
+    final message = (body['user_message'] ?? body['message'])?.toString();
+    return (
+      sent: sent,
+      message: message == null || message.trim().isEmpty
+          ? (sent
+              ? 'Cobrança reenviada ao responsável.'
+              : 'Não foi possível reenviar a cobrança. Tente de novo.')
+          : message,
+    );
   }
 
   // --- Reenvio de WhatsApp ---

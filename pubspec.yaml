@@ -2,7 +2,7 @@ name: academyhub_mobile
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 1.5.16+12
+version: 1.6.0+13
 
 environment:
   sdk: ^3.5.4
@@ -62,6 +62,7 @@ dependencies:
   latlong2: ^0.9.1
   mobile_scanner: ^7.2.0
   camera: ^0.12.0
+  archive: ^4.0.7
 
 dev_dependencies:
   flutter_test:

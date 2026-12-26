@@ -19,6 +19,7 @@ String _collectionStatusToJson(CollectionStatus v) {
     case CollectionStatus.compensationHold:
       return 'compensation_hold';
     case CollectionStatus.collectable:
+    default:
       return 'collectable';
   }
 }
@@ -122,6 +123,175 @@ class SourceInvoiceMini {
   }
 }
 
+class InvoiceManualPayment {
+  final bool enabled;
+  final String? method;
+  final DateTime? paidAt;
+  final int? amount;
+  final String? note;
+  final String? receiptUrl;
+  final String? receiptFileName;
+  final String? receiptMimeType;
+  final int? receiptSize;
+  final String? registeredBy;
+  final DateTime? registeredAt;
+
+  /// Preenchidos quando o pagamento foi estornado.
+  final DateTime? reversedAt;
+  final String? reversalReason;
+
+  InvoiceManualPayment({
+    required this.enabled,
+    this.method,
+    this.paidAt,
+    this.amount,
+    this.note,
+    this.receiptUrl,
+    this.receiptFileName,
+    this.receiptMimeType,
+    this.receiptSize,
+    this.registeredBy,
+    this.registeredAt,
+    this.reversedAt,
+    this.reversalReason,
+  });
+
+  factory InvoiceManualPayment.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDate(dynamic v) {
+      if (v == null) return null;
+      if (v is DateTime) return v;
+      if (v is String) return DateTime.tryParse(v);
+      return null;
+    }
+
+    return InvoiceManualPayment(
+      enabled: json['enabled'] == true,
+      method: json['method']?.toString(),
+      paidAt: parseDate(json['paidAt'] ?? json['paid_at']),
+      amount: (json['amount'] is int)
+          ? json['amount'] as int
+          : (json['amount'] as num?)?.toInt(),
+      note: json['note']?.toString(),
+      receiptUrl: json['receiptUrl']?.toString(),
+      receiptFileName: json['receiptFileName']?.toString(),
+      receiptMimeType: json['receiptMimeType']?.toString(),
+      receiptSize: (json['receiptSize'] is int)
+          ? json['receiptSize'] as int
+          : (json['receiptSize'] as num?)?.toInt(),
+      registeredBy: (json['registeredBy'] is Map)
+          ? json['registeredBy']['_id']?.toString()
+          : json['registeredBy']?.toString(),
+      registeredAt: parseDate(json['registeredAt']),
+      reversedAt: parseDate(json['reversedAt']),
+      reversalReason: json['reversalReason']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'enabled': enabled,
+        'method': method,
+        'paidAt': paidAt?.toIso8601String(),
+        'amount': amount,
+        'note': note,
+        'receiptUrl': receiptUrl,
+        'receiptFileName': receiptFileName,
+        'receiptMimeType': receiptMimeType,
+        'receiptSize': receiptSize,
+        'registeredBy': registeredBy,
+        'registeredAt': registeredAt?.toIso8601String(),
+        'reversedAt': reversedAt?.toIso8601String(),
+        'reversalReason': reversalReason,
+      };
+}
+
+class InvoiceCancellation {
+  final String? reason;
+  final String? note;
+  final String? requestedBy;
+  final DateTime? requestedAt;
+
+  InvoiceCancellation({
+    this.reason,
+    this.note,
+    this.requestedBy,
+    this.requestedAt,
+  });
+
+  factory InvoiceCancellation.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDate(dynamic v) {
+      if (v == null) return null;
+      if (v is DateTime) return v;
+      if (v is String) return DateTime.tryParse(v);
+      return null;
+    }
+
+    return InvoiceCancellation(
+      reason: json['reason']?.toString(),
+      note: json['note']?.toString(),
+      requestedBy: (json['requestedBy'] is Map)
+          ? json['requestedBy']['_id']?.toString()
+          : json['requestedBy']?.toString(),
+      requestedAt: parseDate(json['requestedAt']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'reason': reason,
+        'note': note,
+        'requestedBy': requestedBy,
+        'requestedAt': requestedAt?.toIso8601String(),
+      };
+}
+
+class InvoiceGatewaySync {
+  final String? provider;
+  final String? externalId;
+  final String? status;
+  final String? cancelStatus;
+  final String? cancelReason;
+  final DateTime? lastSyncAt;
+  final String? lastError;
+
+  InvoiceGatewaySync({
+    this.provider,
+    this.externalId,
+    this.status,
+    this.cancelStatus,
+    this.cancelReason,
+    this.lastSyncAt,
+    this.lastError,
+  });
+
+  factory InvoiceGatewaySync.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDate(dynamic v) {
+      if (v == null) return null;
+      if (v is DateTime) return v;
+      if (v is String) return DateTime.tryParse(v);
+      return null;
+    }
+
+    return InvoiceGatewaySync(
+      provider: json['provider']?.toString(),
+      externalId: json['externalId']?.toString(),
+      status: json['status']?.toString(),
+      cancelStatus: json['cancelStatus']?.toString(),
+      cancelReason: json['cancelReason']?.toString(),
+      lastSyncAt: parseDate(json['lastSyncAt']),
+      lastError: json['lastError']?.toString(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'provider': provider,
+        'externalId': externalId,
+        'status': status,
+        'cancelStatus': cancelStatus,
+        'cancelReason': cancelReason,
+        'lastSyncAt': lastSyncAt?.toIso8601String(),
+        'lastError': lastError,
+      };
+}
+
 class Invoice {
   final String id;
   final InvoiceStudent? student;
@@ -129,12 +299,18 @@ class Invoice {
   final String? schoolYear;
   final String? schoolId;
   final String description;
+
+  /// Mês de referência ("AAAA-MM") e tipo. Nulos em faturas antigas; use
+  /// invoiceCompetence/invoiceCategory (billing_competence.dart) para ler.
+  final String? competence;
+  final String? category;
   final int value; // EM CENTAVOS
   final DateTime dueDate;
   final String status;
 
   /// Data que o backend marca como pago (pode vir null em alguns fluxos)
   final DateTime? paidAt;
+  final int? paidAmount;
 
   // --- CAMPOS DE PAGAMENTO GENÉRICOS ---
   final String? paymentMethod; // 'pix', 'boleto', etc.
@@ -158,6 +334,9 @@ class Invoice {
   // =========================
   final CollectionStatus collectionStatus;
   final InvoiceCompensation? compensation;
+  final InvoiceManualPayment? manualPayment;
+  final InvoiceCancellation? cancellation;
+  final InvoiceGatewaySync? gatewaySync;
 
   Invoice({
     required this.id,
@@ -166,10 +345,13 @@ class Invoice {
     this.schoolYear,
     this.schoolId,
     required this.description,
+    this.competence,
+    this.category,
     required this.value,
     required this.dueDate,
     required this.status,
     this.paidAt,
+    this.paidAmount,
     this.paymentMethod,
     this.gateway,
     this.externalId,
@@ -182,6 +364,9 @@ class Invoice {
     this.updatedAt,
     required this.collectionStatus,
     this.compensation,
+    this.manualPayment,
+    this.cancellation,
+    this.gatewaySync,
   });
 
   bool get isCompensationHold =>
@@ -204,10 +389,13 @@ class Invoice {
     String? schoolYear,
     String? schoolId,
     String? description,
+    String? competence,
+    String? category,
     int? value,
     DateTime? dueDate,
     String? status,
     DateTime? paidAt,
+    int? paidAmount,
     String? paymentMethod,
     String? gateway,
     String? externalId,
@@ -220,6 +408,9 @@ class Invoice {
     DateTime? updatedAt,
     CollectionStatus? collectionStatus,
     InvoiceCompensation? compensation,
+    InvoiceManualPayment? manualPayment,
+    InvoiceCancellation? cancellation,
+    InvoiceGatewaySync? gatewaySync,
   }) {
     return Invoice(
       id: id ?? this.id,
@@ -228,10 +419,13 @@ class Invoice {
       schoolYear: schoolYear ?? this.schoolYear,
       schoolId: schoolId ?? this.schoolId,
       description: description ?? this.description,
+      competence: competence ?? this.competence,
+      category: category ?? this.category,
       value: value ?? this.value,
       dueDate: dueDate ?? this.dueDate,
       status: status ?? this.status,
       paidAt: paidAt ?? this.paidAt,
+      paidAmount: paidAmount ?? this.paidAmount,
       paymentMethod: paymentMethod ?? this.paymentMethod,
       gateway: gateway ?? this.gateway,
       externalId: externalId ?? this.externalId,
@@ -246,6 +440,9 @@ class Invoice {
       // NOVO
       collectionStatus: collectionStatus ?? this.collectionStatus,
       compensation: compensation ?? this.compensation,
+      manualPayment: manualPayment ?? this.manualPayment,
+      cancellation: cancellation ?? this.cancellation,
+      gatewaySync: gatewaySync ?? this.gatewaySync,
     );
   }
 
@@ -300,6 +497,21 @@ class Invoice {
         ? InvoiceCompensation.fromJson(
             json['compensation'] as Map<String, dynamic>)
         : null;
+    final manualPayment = (json['manualPayment'] != null &&
+            json['manualPayment'] is Map<String, dynamic>)
+        ? InvoiceManualPayment.fromJson(
+            json['manualPayment'] as Map<String, dynamic>)
+        : null;
+    final cancellation = (json['cancellation'] != null &&
+            json['cancellation'] is Map<String, dynamic>)
+        ? InvoiceCancellation.fromJson(
+            json['cancellation'] as Map<String, dynamic>)
+        : null;
+    final gatewaySync = (json['gatewaySync'] != null &&
+            json['gatewaySync'] is Map<String, dynamic>)
+        ? InvoiceGatewaySync.fromJson(
+            json['gatewaySync'] as Map<String, dynamic>)
+        : null;
 
     return Invoice(
       id: (json['_id'] ?? '').toString(),
@@ -308,6 +520,8 @@ class Invoice {
       schoolYear: extractId(json['schoolYear']),
       schoolId: extractId(json['school_id']),
       description: (json['description'] ?? '').toString(),
+      competence: json['competence']?.toString(),
+      category: json['category']?.toString(),
       value: (json['value'] is int)
           ? (json['value'] as int)
           : (json['value'] as num?)?.toInt() ?? 0,
@@ -315,6 +529,9 @@ class Invoice {
           DateTime.now(),
       status: (json['status'] ?? 'pending').toString(),
       paidAt: paidAtParsed,
+      paidAmount: (json['paidAmount'] is int)
+          ? json['paidAmount'] as int
+          : (json['paidAmount'] as num?)?.toInt(),
 
       // --- MAPEAMENTO INTELIGENTE (Backend Novo) ---
       paymentMethod: json['paymentMethod'] ?? json['payment_method'],
@@ -336,6 +553,9 @@ class Invoice {
       // NOVO
       collectionStatus: cs,
       compensation: comp,
+      manualPayment: manualPayment,
+      cancellation: cancellation,
+      gatewaySync: gatewaySync,
     );
   }
 
@@ -346,10 +566,13 @@ class Invoice {
       'tutor': tutor?.id,
       'school_id': schoolId,
       'description': description,
+      'competence': competence,
+      'category': category,
       'value': value,
       'dueDate': dueDate.toIso8601String(),
       'status': status,
       'paidAt': paidAt?.toIso8601String(),
+      'paidAmount': paidAmount,
       'paymentMethod': paymentMethod,
       'gateway': gateway,
       'external_id': externalId,
@@ -364,6 +587,9 @@ class Invoice {
       // NOVO (se precisar enviar pra algum lugar)
       'collection_status': _collectionStatusToJson(collectionStatus),
       'compensation': compensation?.toJson(),
+      'manualPayment': manualPayment?.toJson(),
+      'cancellation': cancellation?.toJson(),
+      'gatewaySync': gatewaySync?.toJson(),
     };
   }
 }

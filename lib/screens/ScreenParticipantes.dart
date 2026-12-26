@@ -12,6 +12,7 @@ import 'package:academyhub_mobile/screens/ScreenCadastroAluno.dart';
 import 'package:academyhub_mobile/services/enrollment_service.dart';
 import 'package:academyhub_mobile/services/notification.service.dart';
 import 'package:academyhub_mobile/services/registration_request_service.dart';
+import 'package:academyhub_mobile/services/student_photo_cache.dart';
 import 'package:academyhub_mobile/services/student_service.dart';
 import 'package:academyhub_mobile/services/websocket.dart';
 import 'package:academyhub_mobile/widgets/request_details_dialog.dart';
@@ -903,14 +904,15 @@ class StudentAvatarMobile extends StatelessWidget {
     final Color bgColor = Colors.primaries[colorIndex].shade100;
     final Color textColor = Colors.primaries[colorIndex].shade800;
     final token = Provider.of<AuthProvider>(context, listen: false).token;
-    final studentService = StudentService();
 
     return Stack(
       children: [
         FutureBuilder<Uint8List?>(
-          future: studentService.getStudentPhoto(studentId, token),
+          future: StudentPhotoCache.instance.load(studentId, token ?? ''),
+          initialData: StudentPhotoCache.instance.peek(studentId),
           builder: (context, snapshot) {
-            if (snapshot.connectionState == ConnectionState.waiting) {
+            if (snapshot.connectionState == ConnectionState.waiting &&
+                snapshot.data == null) {
               return CircleAvatar(
                 radius: radius,
                 backgroundColor: bgColor,
