@@ -1,4 +1,7 @@
+import 'package:academyhub_mobile/model/address_model.dart';
 import 'package:academyhub_mobile/model/model_alunos.dart';
+import 'package:academyhub_mobile/model/tutor_model.dart';
+import 'package:academyhub_mobile/screens/students/flows/guardian_form_page.dart';
 import 'package:academyhub_mobile/screens/students/flows/person_fields.dart';
 import 'package:academyhub_mobile/screens/students/flows/portal_access.dart';
 import 'package:academyhub_mobile/screens/students/flows/student_form_page.dart';
@@ -6,11 +9,14 @@ import 'package:academyhub_mobile/screens/students/student_file.dart';
 import 'package:academyhub_mobile/screens/students/tabs/tab_view.dart';
 import 'package:academyhub_mobile/services/student_editor.dart';
 import 'package:academyhub_mobile/util/br_format.dart';
+import 'package:academyhub_mobile/util/guardian_registration.dart';
+import 'package:academyhub_mobile/util/student_directory_rules.dart';
 import 'package:academyhub_mobile/util/student_health.dart';
 import 'package:academyhub_mobile/widgets/kit/app_kit.dart';
 import 'package:flutter/material.dart';
 
-/// Dados: saúde primeiro, depois básicos, endereço e autorizados a buscar.
+/// Dados: saúde primeiro, depois básicos, responsáveis, endereço e autorizados
+/// a buscar.
 class DataTab extends StatelessWidget {
   final StudentFile file;
   const DataTab({super.key, required this.file});
@@ -79,6 +85,8 @@ class DataTab extends StatelessWidget {
             _health(context, student),
             const SizedBox(height: 14),
             _basic(context, student),
+            const SizedBox(height: 14),
+            _guardians(context, student),
             const SizedBox(height: 14),
             _contact(context, student),
             const SizedBox(height: 14),
@@ -169,8 +177,63 @@ class DataTab extends StatelessWidget {
     );
   }
 
-  Widget _contact(BuildContext context, Student student) {
-    final a = student.address;
+  Widget _guardians(BuildContext context, Student student) {
+    final c = AppColors.of(context);
+    return _Section(
+      'Responsáveis',
+      action: 'Vincular',
+      onAction: () => openGuardianForm(context, file),
+      children: [
+        if (student.tutors.isEmpty)
+          Text('Nenhum responsável vinculado.',
+              style: appText(14.5, c.textSoft)),
+        for (final (index, link) in student.tutors.indexed) ...[
+          if (index > 0) Divider(height: 25, thickness: 1, color: c.divider),
+          _guardian(context, student, link),
+        ],
+      ],
+    );
+  }
+
+  Widget _guardian(BuildContext context, Student student, TutorInStudent link) {
+    final c = AppColors.of(context);
+    final tutor = link.tutorInfo;
+    final birth = tutor.birthDateOrNull;
+    final phone = formatPhone(tutor.phoneNumber);
+    final pays = financialGuardian(student)?.tutorInfo.id == tutor.id;
+    final missing = missingForNoteLabel(tutor);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Expanded(
+          child: Text(tutor.fullName,
+              style: appText(15.5, c.text, weight: FontWeight.w700)),
+        ),
+        AppIconButton(PhosphorIcons.pencil_simple,
+            label: 'Editar ${tutor.fullName}',
+            onPressed: () => openGuardianForm(context, file, link: link)),
+      ]),
+      Wrap(spacing: 6, runSpacing: 6, children: [
+        AppPill(link.relationship, tone: AppTone.neutral),
+        if (pays) const AppPill('Financeiro', tone: AppTone.green),
+        if (missing != null) AppPill(missing, tone: AppTone.amber),
+      ]),
+      const SizedBox(height: 14),
+      _Facts([
+        _Fact('Telefone', phone,
+            copy: phone, copied: 'Telefone copiado.', wide: true),
+        _Fact('E-mail', tutor.email,
+            copy: tutor.email, copied: 'E-mail copiado.', wide: true),
+        _Fact('CPF', maskCpf(tutor.cpf),
+            copy: formatCpf(tutor.cpf), copied: 'CPF copiado.'),
+        _Fact('RG', _maskEnd(tutor.rg), copy: tutor.rg, copied: 'RG copiado.'),
+        _Fact('Nascimento', birth == null ? null : formatDay(birth)),
+        _Fact('Profissão', tutor.profession),
+        ..._addressFacts(tutor.address),
+      ]),
+    ]);
+  }
+
+  static List<_Fact> _addressFacts(Address a) {
     final street = [a.street, a.number ?? '']
         .where((part) => part.trim().isNotEmpty)
         .join(', ');
@@ -178,6 +241,18 @@ class DataTab extends StatelessWidget {
       if ((a.block ?? '').trim().isNotEmpty) 'Qd. ${a.block}',
       if ((a.lot ?? '').trim().isNotEmpty) 'Lt. ${a.lot}',
     ].join(' ');
+    return [
+      _Fact('Endereço',
+          [street, lot].where((part) => part.isNotEmpty).join(' · '),
+          wide: true),
+      _Fact('Bairro', a.neighborhood),
+      _Fact('Cidade/UF',
+          [a.city, a.state].where((part) => part.trim().isNotEmpty).join('/')),
+      _Fact('CEP', formatCep(a.zipCode)),
+    ];
+  }
+
+  Widget _contact(BuildContext context, Student student) {
     final phone = formatPhone(student.phoneNumber);
     return _Section(
       'Endereço e contato',
@@ -190,16 +265,7 @@ class DataTab extends StatelessWidget {
               copy: phone, copied: 'Telefone copiado.', wide: true),
           _Fact('E-mail', student.email,
               copy: student.email, copied: 'E-mail copiado.', wide: true),
-          _Fact('Endereço',
-              [street, lot].where((part) => part.isNotEmpty).join(' · '),
-              wide: true),
-          _Fact('Bairro', a.neighborhood),
-          _Fact(
-              'Cidade/UF',
-              [a.city, a.state]
-                  .where((part) => part.trim().isNotEmpty)
-                  .join('/')),
-          _Fact('CEP', formatCep(a.zipCode)),
+          ..._addressFacts(student.address),
         ]),
       ],
     );

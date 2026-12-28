@@ -72,6 +72,8 @@ String formatCep(String? text) {
       : (text ?? '').trim();
 }
 
+bool isFullCep(String? text) => _digits(text ?? '').length == 8;
+
 bool isValidCpf(String text) {
   final d = _digits(text);
   if (d.length != 11 || RegExp(r'^(\d)\1{10}$').hasMatch(d)) return false;

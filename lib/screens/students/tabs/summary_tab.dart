@@ -11,6 +11,7 @@ import 'package:academyhub_mobile/screens/students/student_page.dart';
 import 'package:academyhub_mobile/screens/students/tabs/tab_view.dart';
 import 'package:academyhub_mobile/services/guardian_portal_service.dart';
 import 'package:academyhub_mobile/util/br_format.dart';
+import 'package:academyhub_mobile/util/guardian_registration.dart';
 import 'package:academyhub_mobile/util/student_directory_rules.dart';
 import 'package:academyhub_mobile/util/student_invoices.dart';
 import 'package:academyhub_mobile/widgets/kit/app_kit.dart';
@@ -596,6 +597,7 @@ class _GuardianRow extends StatelessWidget {
     final accesses = file.portal.value;
     final access = accesses?[tutor.id];
     final pays = financialGuardian(file.student)?.tutorInfo.id == tutor.id;
+    final missing = pays ? missingForNoteLabel(tutor) : null;
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
       child: Row(children: [
@@ -618,6 +620,7 @@ class _GuardianRow extends StatelessWidget {
                 const SizedBox(height: 8),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   if (pays) const AppPill('Financeiro', tone: AppTone.green),
+                  if (missing != null) AppPill(missing, tone: AppTone.amber),
                   if (accesses != null)
                     access == null
                         ? const AppPill('Sem portal', tone: AppTone.neutral)

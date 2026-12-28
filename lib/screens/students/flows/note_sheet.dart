@@ -158,11 +158,13 @@ Future<void> fixAndRetry(
                   (item) => item.tutorInfo.id == file.student.financialTutorId)
               .firstOrNull;
   if (link != null) {
-    if (!await openGuardianForm(context, file, link: link)) return;
+    if (!await openGuardianForm(context, file, link: link, forNote: true)) {
+      return;
+    }
   } else {
-    final before = file.student;
-    await openStudentForm(context, file, StudentFormSection.address);
-    if (identical(before, file.student)) return;
+    if (!await openStudentForm(context, file, StudentFormSection.address)) {
+      return;
+    }
   }
   if (context.mounted) await _retry(context, file, note);
 }
