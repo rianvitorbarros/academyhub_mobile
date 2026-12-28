@@ -1,12 +1,16 @@
 import 'dart:typed_data';
 
 import 'package:academyhub_mobile/model/model_alunos.dart';
+import 'package:academyhub_mobile/model/tutor_model.dart';
+import 'package:academyhub_mobile/screens/students/flows/guardian_form_page.dart';
 import 'package:academyhub_mobile/screens/students/flows/health_fields.dart';
 import 'package:academyhub_mobile/screens/students/flows/person_fields.dart';
+import 'package:academyhub_mobile/screens/students/flows/quick_fix_sheet.dart';
 import 'package:academyhub_mobile/screens/students/student_file.dart';
 import 'package:academyhub_mobile/services/student_editor.dart';
 import 'package:academyhub_mobile/services/student_photo_cache.dart';
 import 'package:academyhub_mobile/util/br_format.dart';
+import 'package:academyhub_mobile/util/guardian_registration.dart';
 import 'package:academyhub_mobile/widgets/kit/app_kit.dart';
 import 'package:academyhub_mobile/widgets/kit/student_avatar.dart';
 import 'package:flutter/material.dart';
@@ -23,13 +27,15 @@ enum StudentFormSection {
   const StudentFormSection(this.title);
 }
 
-Future<void> openStudentForm(
+/// Verdadeiro quando o cadastro foi salvo.
+Future<bool> openStudentForm(
     BuildContext context, StudentFile file, StudentFormSection section) async {
   final saved = await openAppPage<bool>(
       context, StudentFormPage(file: file, section: section));
   if (saved == true && context.mounted) {
     showAppMessage(context, 'Cadastro atualizado.');
   }
+  return saved == true;
 }
 
 class StudentFormPage extends StatefulWidget {
@@ -255,7 +261,46 @@ class _StudentFormPageState extends State<StudentFormPage> {
             capitalization: TextCapitalization.words),
         AppField('Nome do pai',
             controller: _father, capitalization: TextCapitalization.words),
+        _guardians(),
       ];
+
+  static bool _complete(TutorInStudent link) =>
+      missingForNoteLabel(link.tutorInfo) == null;
+
+  /// Os nomes acima são só os da certidão: CPF, telefone e endereço ficam no
+  /// cadastro de cada responsável.
+  Widget _guardians() => ListenableBuilder(
+        listenable: widget.file,
+        builder: (context, _) {
+          final links = widget.file.student.tutors;
+          return AppNotice(
+            'Procurando o CPF, o telefone ou o CEP dos pais?',
+            tone: AppTone.neutral,
+            text: links.isEmpty
+                ? 'Eles ficam no cadastro do responsável. Este aluno ainda '
+                    'não tem nenhum vinculado.'
+                : 'Eles ficam no cadastro de cada responsável.',
+            action: Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final link in links)
+                AppButton(
+                    '${_complete(link) ? 'Editar' : 'Completar'} ${link.tutorInfo.fullName.trim().split(' ').first}'
+                    ' (${link.relationship.toLowerCase()})',
+                    icon: PhosphorIcons.pencil_simple,
+                    compact: true,
+                    kind: AppButtonKind.outlined,
+                    onPressed: () => _complete(link)
+                        ? openGuardianForm(context, widget.file, link: link)
+                        : openQuickFix(context, widget.file, link: link)),
+              if (links.isEmpty)
+                AppButton('Vincular responsável',
+                    icon: PhosphorIcons.plus,
+                    compact: true,
+                    kind: AppButtonKind.outlined,
+                    onPressed: () => openGuardianForm(context, widget.file)),
+            ]),
+          );
+        },
+      );
 
   List<Widget> _contact() => [
         AppField('Telefone do aluno',

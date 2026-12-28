@@ -3,14 +3,18 @@ import 'package:academyhub_mobile/screens/students/flows/person_fields.dart';
 import 'package:academyhub_mobile/screens/students/student_file.dart';
 import 'package:academyhub_mobile/services/student_editor.dart';
 import 'package:academyhub_mobile/util/br_format.dart';
+import 'package:academyhub_mobile/util/guardian_registration.dart';
 import 'package:academyhub_mobile/widgets/kit/app_kit.dart';
 import 'package:flutter/material.dart';
 
 /// Vincular um responsável ou, com [link], editar um já vinculado.
+///
+/// Com [forNote], CPF e CEP passam a ser obrigatórios: a pessoa chegou aqui
+/// porque a nota não sai sem eles.
 Future<bool> openGuardianForm(BuildContext context, StudentFile file,
-    {TutorInStudent? link}) async {
+    {TutorInStudent? link, bool forNote = false}) async {
   final saved = await openAppPage<bool>(
-      context, GuardianFormPage(file: file, link: link));
+      context, GuardianFormPage(file: file, link: link, forNote: forNote));
   if (saved != true) return false;
   file.loadPortal();
   if (context.mounted) {
@@ -23,7 +27,9 @@ Future<bool> openGuardianForm(BuildContext context, StudentFile file,
 class GuardianFormPage extends StatefulWidget {
   final StudentFile file;
   final TutorInStudent? link;
-  const GuardianFormPage({super.key, required this.file, this.link});
+  final bool forNote;
+  const GuardianFormPage(
+      {super.key, required this.file, this.link, this.forNote = false});
 
   @override
   State<GuardianFormPage> createState() => _GuardianFormPageState();
@@ -51,6 +57,11 @@ class _GuardianFormPageState extends State<GuardianFormPage> {
   Tutor? _existing;
 
   bool get _editing => widget.link != null;
+
+  /// O CEP do aluno resolve quando o responsável mora com ele e está sem CEP.
+  bool get _canCopyAddress =>
+      isFullCep(widget.file.student.address.zipCode) &&
+      !isFullCep(_address.cep.text);
 
   @override
   void initState() {
@@ -202,9 +213,17 @@ class _GuardianFormPageState extends State<GuardianFormPage> {
           child:
               Text(text, style: appText(17, c.text, weight: FontWeight.w700)),
         );
+    final missing =
+        _editing ? missingForNoteLabel(widget.link!.tutorInfo) : null;
     return Form(
       key: _form,
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (missing != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: AppNotice(missing,
+                text: 'Sem isso, a nota fiscal não sai no nome desta pessoa.'),
+          ),
         if (_existing != null)
           const Padding(
             padding: EdgeInsets.only(bottom: 16),
@@ -229,6 +248,7 @@ class _GuardianFormPageState extends State<GuardianFormPage> {
             validator: requiredText),
         AppField('CPF',
             controller: _cpf,
+            required: widget.forNote,
             hint: '000.000.000-00',
             help: 'Necessário para cobrar e emitir nota no nome desta pessoa.',
             keyboard: TextInputType.number,
@@ -271,7 +291,22 @@ class _GuardianFormPageState extends State<GuardianFormPage> {
             controller: _profession,
             capitalization: TextCapitalization.sentences),
         heading('Endereço'),
-        AddressFields(_address),
+        if (_canCopyAddress)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 16),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: AppButton('Usar o endereço do aluno',
+                  icon: PhosphorIcons.copy,
+                  compact: true,
+                  kind: AppButtonKind.outlined,
+                  onPressed: () => setState(
+                      () => _address.fill(widget.file.student.address))),
+            ),
+          ),
+        AddressFields(_address,
+            cepRequired: widget.forNote,
+            cepHelp: 'Necessário para emitir nota no nome desta pessoa.'),
       ]),
     );
   }
