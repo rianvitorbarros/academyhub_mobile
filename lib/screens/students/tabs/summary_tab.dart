@@ -5,6 +5,7 @@ import 'package:academyhub_mobile/model/pre_enrollment_model.dart';
 import 'package:academyhub_mobile/model/tutor_model.dart';
 import 'package:academyhub_mobile/screens/students/flows/guardian_form_page.dart';
 import 'package:academyhub_mobile/screens/students/flows/portal_access.dart';
+import 'package:academyhub_mobile/screens/students/flows/quick_fix_sheet.dart';
 import 'package:academyhub_mobile/screens/students/student_actions.dart';
 import 'package:academyhub_mobile/screens/students/student_file.dart';
 import 'package:academyhub_mobile/screens/students/student_page.dart';
@@ -633,6 +634,14 @@ class _GuardianRow extends StatelessWidget {
                                     ? AppTone.green
                                     : AppTone.amber),
                 ]),
+              ],
+              if (missing != null) ...[
+                const SizedBox(height: 10),
+                AppButton('Completar cadastro',
+                    icon: PhosphorIcons.pencil_simple,
+                    compact: true,
+                    kind: AppButtonKind.outlined,
+                    onPressed: () => openQuickFix(context, file, link: link)),
               ],
             ],
           ),

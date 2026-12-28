@@ -1,13 +1,16 @@
 import 'dart:typed_data';
 
 import 'package:academyhub_mobile/model/model_alunos.dart';
+import 'package:academyhub_mobile/model/tutor_model.dart';
 import 'package:academyhub_mobile/screens/students/flows/guardian_form_page.dart';
 import 'package:academyhub_mobile/screens/students/flows/health_fields.dart';
 import 'package:academyhub_mobile/screens/students/flows/person_fields.dart';
+import 'package:academyhub_mobile/screens/students/flows/quick_fix_sheet.dart';
 import 'package:academyhub_mobile/screens/students/student_file.dart';
 import 'package:academyhub_mobile/services/student_editor.dart';
 import 'package:academyhub_mobile/services/student_photo_cache.dart';
 import 'package:academyhub_mobile/util/br_format.dart';
+import 'package:academyhub_mobile/util/guardian_registration.dart';
 import 'package:academyhub_mobile/widgets/kit/app_kit.dart';
 import 'package:academyhub_mobile/widgets/kit/student_avatar.dart';
 import 'package:flutter/material.dart';
@@ -261,6 +264,9 @@ class _StudentFormPageState extends State<StudentFormPage> {
         _guardians(),
       ];
 
+  static bool _complete(TutorInStudent link) =>
+      missingForNoteLabel(link.tutorInfo) == null;
+
   /// Os nomes acima são só os da certidão: CPF, telefone e endereço ficam no
   /// cadastro de cada responsável.
   Widget _guardians() => ListenableBuilder(
@@ -277,13 +283,14 @@ class _StudentFormPageState extends State<StudentFormPage> {
             action: Wrap(spacing: 8, runSpacing: 8, children: [
               for (final link in links)
                 AppButton(
-                    'Editar ${link.tutorInfo.fullName.trim().split(' ').first}'
+                    '${_complete(link) ? 'Editar' : 'Completar'} ${link.tutorInfo.fullName.trim().split(' ').first}'
                     ' (${link.relationship.toLowerCase()})',
                     icon: PhosphorIcons.pencil_simple,
                     compact: true,
                     kind: AppButtonKind.outlined,
-                    onPressed: () =>
-                        openGuardianForm(context, widget.file, link: link)),
+                    onPressed: () => _complete(link)
+                        ? openGuardianForm(context, widget.file, link: link)
+                        : openQuickFix(context, widget.file, link: link)),
               if (links.isEmpty)
                 AppButton('Vincular responsável',
                     icon: PhosphorIcons.plus,

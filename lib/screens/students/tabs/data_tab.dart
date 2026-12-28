@@ -4,6 +4,7 @@ import 'package:academyhub_mobile/model/tutor_model.dart';
 import 'package:academyhub_mobile/screens/students/flows/guardian_form_page.dart';
 import 'package:academyhub_mobile/screens/students/flows/person_fields.dart';
 import 'package:academyhub_mobile/screens/students/flows/portal_access.dart';
+import 'package:academyhub_mobile/screens/students/flows/quick_fix_sheet.dart';
 import 'package:academyhub_mobile/screens/students/flows/student_form_page.dart';
 import 'package:academyhub_mobile/screens/students/student_file.dart';
 import 'package:academyhub_mobile/screens/students/tabs/tab_view.dart';
@@ -217,6 +218,17 @@ class DataTab extends StatelessWidget {
         if (pays) const AppPill('Financeiro', tone: AppTone.green),
         if (missing != null) AppPill(missing, tone: AppTone.amber),
       ]),
+      if (missing != null) ...[
+        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: AppButton('Completar cadastro',
+              icon: PhosphorIcons.pencil_simple,
+              compact: true,
+              kind: AppButtonKind.outlined,
+              onPressed: () => openQuickFix(context, file, link: link)),
+        ),
+      ],
       const SizedBox(height: 14),
       _Facts([
         _Fact('Telefone', phone,

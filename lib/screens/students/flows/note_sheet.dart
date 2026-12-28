@@ -2,10 +2,9 @@ import 'dart:convert';
 
 import 'package:academyhub_mobile/model/fiscal_document_model.dart';
 import 'package:academyhub_mobile/screens/students/flows/ask_reason.dart';
-import 'package:academyhub_mobile/screens/students/flows/guardian_form_page.dart';
 import 'package:academyhub_mobile/screens/students/flows/issue_note_page.dart';
 import 'package:academyhub_mobile/screens/students/flows/pdf_page.dart';
-import 'package:academyhub_mobile/screens/students/flows/student_form_page.dart';
+import 'package:academyhub_mobile/screens/students/flows/quick_fix_sheet.dart';
 import 'package:academyhub_mobile/screens/students/student_file.dart';
 import 'package:academyhub_mobile/util/br_format.dart';
 import 'package:academyhub_mobile/widgets/kit/app_kit.dart';
@@ -157,16 +156,9 @@ Future<void> fixAndRetry(
               .where(
                   (item) => item.tutorInfo.id == file.student.financialTutorId)
               .firstOrNull;
-  if (link != null) {
-    if (!await openGuardianForm(context, file, link: link, forNote: true)) {
-      return;
-    }
-  } else {
-    if (!await openStudentForm(context, file, StudentFormSection.address)) {
-      return;
-    }
-  }
-  if (context.mounted) await _retry(context, file, note);
+  final saved = await openQuickFix(context, file,
+      link: link, rejection: note.rejectionMessage ?? 'Sem motivo informado.');
+  if (saved && context.mounted) await _retry(context, file, note);
 }
 
 Future<void> _retry(

@@ -1,13 +1,13 @@
+import 'package:academyhub_mobile/model/address_model.dart';
 import 'package:academyhub_mobile/model/tutor_model.dart';
 import 'package:academyhub_mobile/util/br_format.dart';
 
-/// O que falta no cadastro do responsável para a nota sair no nome dele.
+/// O que falta no cadastro para a nota sair no nome da pessoa.
 ///
 /// São as mesmas exigências da API ao emitir.
-List<String> missingForNote(Tutor tutor) {
-  final address = tutor.address;
+List<String> missingFiscalData(String? number, Address address) {
   bool blank(String text) => text.trim().isEmpty;
-  final cpf = tutor.cpf ?? '';
+  final cpf = number ?? '';
   return [
     if (blank(cpf)) 'CPF' else if (!isValidCpf(cpf)) 'CPF válido',
     if (!isFullCep(address.zipCode)) 'CEP',
@@ -17,11 +17,12 @@ List<String> missingForNote(Tutor tutor) {
   ];
 }
 
-/// "Falta CEP", "Faltam CPF e CEP"; nulo com o cadastro completo.
-String? missingForNoteLabel(Tutor tutor) {
-  final missing = missingForNote(tutor);
-  if (missing.isEmpty) return null;
-  if (missing.length == 1) return 'Falta ${missing.single}';
-  final last = missing.removeLast();
-  return 'Faltam ${missing.join(', ')} e $last';
-}
+/// "Falta CEP", "Faltam CPF e CEP"; nulo quando não falta nada.
+String? missingLabel(List<String> missing) => switch (missing) {
+      [] => null,
+      [final only] => 'Falta $only',
+      [...final first, final last] => 'Faltam ${first.join(', ')} e $last',
+    };
+
+String? missingForNoteLabel(Tutor tutor) =>
+    missingLabel(missingFiscalData(tutor.cpf, tutor.address));

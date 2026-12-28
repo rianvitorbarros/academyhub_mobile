@@ -4,8 +4,8 @@ import 'package:academyhub_mobile/model/fiscal_document_model.dart';
 import 'package:academyhub_mobile/screens/students/flows/guardian_form_page.dart';
 import 'package:academyhub_mobile/screens/students/flows/manual_month_page.dart';
 import 'package:academyhub_mobile/screens/students/flows/pdf_page.dart';
+import 'package:academyhub_mobile/screens/students/flows/quick_fix_sheet.dart';
 import 'package:academyhub_mobile/screens/students/flows/received_payment.dart';
-import 'package:academyhub_mobile/screens/students/flows/student_form_page.dart';
 import 'package:academyhub_mobile/screens/students/student_file.dart';
 import 'package:academyhub_mobile/services/student_fiscal_service.dart';
 import 'package:academyhub_mobile/util/billing_competence.dart';
@@ -60,6 +60,9 @@ class _IssueNotePageState extends State<IssueNotePage> {
   Object? _loadError;
   bool _loading = true;
   int _loadRun = 0;
+
+  /// Tomadores cujo painel de correção já abriu sozinho nesta tela.
+  final Set<String> _offered = {};
   Timer? _reloadTimer;
 
   late final Set<String> _included = {...widget.invoiceIds};
@@ -145,6 +148,13 @@ class _IssueNotePageState extends State<IssueNotePage> {
         }
         _syncDelivery(preview.taker);
       });
+      final taker = preview.taker;
+      if (taker != null &&
+          preview.takerIssues.isNotEmpty &&
+          ModalRoute.of(context)?.isCurrent == true &&
+          _offered.add(taker.tutorId ?? taker.type)) {
+        unawaited(_fixTaker(preview));
+      }
     } catch (error) {
       if (!mounted || run != _loadRun) return;
       setState(() {
@@ -418,21 +428,17 @@ class _IssueNotePageState extends State<IssueNotePage> {
     });
   }
 
-  /// Abre o cadastro de quem recebe a nota e confere de novo ao voltar.
+  /// Completa o cadastro de quem recebe a nota e confere de novo.
   Future<void> _fixTaker(FiscalPreview preview) async {
     final file = widget.file;
     final taker = preview.taker;
-    final bool saved;
-    if (taker?.type == 'student') {
-      final cpf = preview.takerIssues.any((issue) => issue.field == 'cpf');
-      saved = await openStudentForm(context, file,
-          cpf ? StudentFormSection.basic : StudentFormSection.address);
-    } else {
-      final link = file.student.tutors
-          .where((item) => item.tutorInfo.id == taker?.tutorId)
-          .firstOrNull;
-      saved = await openGuardianForm(context, file, link: link, forNote: true);
-    }
+    final link = file.student.tutors
+        .where((item) => item.tutorInfo.id == taker?.tutorId)
+        .firstOrNull;
+    final person = link != null || taker?.type == 'student';
+    final saved = await (person
+        ? openQuickFix(context, file, link: link)
+        : openGuardianForm(context, file, forNote: true));
     if (saved && mounted) await _load();
   }
 

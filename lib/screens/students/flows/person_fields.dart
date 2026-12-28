@@ -103,8 +103,14 @@ class AddressFields extends StatelessWidget {
   /// Usado quando o endereço vai sair em uma nota fiscal.
   final bool cepRequired;
   final String? cepHelp;
+
+  /// O resto do endereço já está certo.
+  final bool cepOnly;
   const AddressFields(this.editor,
-      {super.key, this.cepRequired = false, this.cepHelp});
+      {super.key,
+      this.cepRequired = false,
+      this.cepHelp,
+      this.cepOnly = false});
 
   @override
   Widget build(BuildContext context) => Column(children: [
@@ -117,6 +123,10 @@ class AddressFields extends StatelessWidget {
             formatters: [DigitMask.cep],
             validator: (text) =>
                 isFullCep(text) ? null : 'O CEP tem 8 números.'),
+        if (!cepOnly) ..._rest,
+      ]);
+
+  List<Widget> get _rest => [
         AppField('Rua',
             controller: editor.street,
             required: true,
@@ -150,7 +160,7 @@ class AddressFields extends StatelessWidget {
                       : 'Use 2 letras, como PA.'),
           firstFlex: 2,
         ),
-      ]);
+      ];
 }
 
 /// Dois campos lado a lado; um embaixo do outro quando a letra é grande.

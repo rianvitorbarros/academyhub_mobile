@@ -49,6 +49,7 @@ class _Api {
     'address': {..._address, 'cep': ''},
   };
   final puts = <Map<String, dynamic>>[];
+  bool refuse = false;
 
   Map<String, dynamic> get student => {
         '_id': 'aluna',
@@ -70,6 +71,9 @@ class _Api {
     if (path.endsWith('/students')) body = [student];
     if (path.endsWith('/students/aluna')) body = student;
     if (path.endsWith('/tutors/pai')) {
+      if (refuse) {
+        return http.Response(jsonEncode({'message': 'Recusado'}), 400);
+      }
       final sent = Map<String, dynamic>.from(jsonDecode(request.body));
       puts.add(sent);
       father = {...father, ...sent};
@@ -187,6 +191,13 @@ void main() {
       await _tap(tester, find.text('Dados').first);
       await _tap(tester, find.text('Editar').at(1));
       expect(find.text('Nome do pai'), findsOneWidget);
+      await _tap(tester, find.text('Completar Pedro (pai)'));
+      await tester.enterText(
+          find.widgetWithText(TextFormField, '00000-000'), '68515000');
+      await _tap(tester, find.text('Salvar').last);
+      expect(api.puts.single['address']['cep'], '68515-000');
+
+      // Completo, o botão passa a abrir o cadastro inteiro.
       await _tap(tester, find.text('Editar Pedro (pai)'));
       expect(find.text('Editar responsável'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -205,20 +216,75 @@ void main() {
           can: const StudentPermissions(['Admin']));
       return IssueNotePage(file: file, invoiceIds: const ['m1']);
     }, () async {
+      // O painel abre sozinho, por cima da emissão.
       expect(
           find.text('CEP do responsável ausente ou inválido.'), findsOneWidget);
-      await _tap(tester, find.text('Completar cadastro'));
+      expect(find.text('CEP *'), findsOneWidget);
+      expect(find.text('Rua *'), findsNothing);
       await _tap(tester, find.text('Salvar'));
       expect(find.text('Preencha este campo.'), findsOneWidget);
       expect(api.puts, isEmpty);
 
-      await _tap(tester, find.text('Usar o endereço do aluno'));
+      api.refuse = true;
+      await _tap(tester, find.text('Usar o CEP do aluno (68515-000)'));
       await _tap(tester, find.text('Salvar'));
-      expect(api.puts, hasLength(1));
+      expect(find.text('Não foi salvo'), findsOneWidget);
+
+      api.refuse = false;
+      await _tap(tester, find.text('Salvar'));
+      expect(find.text('CEP *'), findsNothing);
+      expect(api.puts.single.keys, ['address']);
+      expect(api.puts.single['address'], {..._address, 'cep': '68515-000'});
       expect(find.text('Completar cadastro'), findsNothing);
       expect(find.text('Dados completos'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
     file.dispose();
+  });
+
+  testWidgets('fechar o painel mantém a emissão, e dá para abrir de novo',
+      (tester) async {
+    final api = _Api();
+    late StudentFile file;
+    await _run(tester, api, (directory) {
+      file = StudentFile(
+          directory: directory,
+          studentId: 'aluna',
+          token: 't',
+          can: const StudentPermissions(['Admin']));
+      return IssueNotePage(file: file, invoiceIds: const ['m1']);
+    }, () async {
+      await _tap(tester, find.byTooltip('Fechar'));
+      expect(find.text('CEP *'), findsNothing);
+      expect(find.text('Emitir nota fiscal'), findsOneWidget);
+      expect(api.puts, isEmpty);
+
+      await _tap(tester, find.text('Completar cadastro'));
+      await _tap(tester, find.text('Abrir cadastro completo'));
+      expect(find.text('Editar responsável'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+    file.dispose();
+  });
+
+  testWidgets('endereço incompleto pede o endereço inteiro', (tester) async {
+    final api = _Api();
+    api.father['cpf'] = '';
+    api.father['address'] = {'street': '', 'cep': ''};
+    await _run(tester, api,
+        (directory) => StudentPage(directory: directory, studentId: 'aluna'),
+        () async {
+      await _tap(tester, find.text('Completar cadastro'));
+      expect(find.text('CPF *'), findsOneWidget);
+      expect(find.text('Rua *'), findsOneWidget);
+      await tester.enterText(
+          find.widgetWithText(TextFormField, '000.000.000-00'), '52998224725');
+      await _tap(tester, find.text('Usar o endereço do aluno'));
+      await _tap(tester, find.text('Salvar'));
+      expect(api.puts.single['cpf'], '529.982.247-25');
+      expect(api.puts.single['address']['street'], 'Rua A');
+      expect(find.text('Completar cadastro'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   });
 }
